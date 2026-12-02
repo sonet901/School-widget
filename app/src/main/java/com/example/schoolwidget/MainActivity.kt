@@ -297,6 +297,8 @@ fun SettingsDialog(s: Settings, onChange: (Settings) -> Unit, onDismiss: () -> U
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SwitchRow("Лёгкий режим (без эффектов)", s.lite) { onChange(s.copy(lite = it)) }
                 SwitchRow("Уведомление на экране блокировки", s.notify) { onChange(s.copy(notify = it)) }
+                val ctx = LocalContext.current
+                OutlinedButton(onClick = { pinWidget(ctx) }) { Text("Добавить виджет на рабочий стол") }
                 Text("Тема виджета")
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
@@ -321,5 +323,16 @@ fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+fun pinWidget(ctx: android.content.Context) {
+    val awm = android.appwidget.AppWidgetManager.getInstance(ctx)
+    if (awm.isRequestPinAppWidgetSupported) {
+        awm.requestPinAppWidget(
+            android.content.ComponentName(ctx, LessonWidgetReceiver::class.java), null, null
+        )
+    } else {
+        android.widget.Toast.makeText(ctx, "Лаунчер не поддерживает быстрое добавление", android.widget.Toast.LENGTH_LONG).show()
     }
 }
