@@ -1,8 +1,21 @@
 package com.example.schoolwidget
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import android.media.ExifInterface
+import android.net.Uri
+import androidx.core.graphics.ColorUtils
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 import java.util.Calendar
 
 data class Lesson(
@@ -18,27 +31,47 @@ data class Lesson(
 data class Settings(
     val lite: Boolean = false,
     val notify: Boolean = false,
-    val theme: Int = 0
+    val theme: Int = 0,
+    val bgMode: Int = 0, // 0 тема, 1 свои цвета, 2 фото
+    val c1: Int = 0xFF7C4DFF.toInt(),
+    val c2: Int = 0xFF2196F3.toInt(),
+    val font: Float = 1.2f,
+    val alpha: Float = 1f,
+    val dim: Float = 0.35f,
+    val corner: Int = 22,
+    val text: Int = 0 // 0 авто, 1 светлый, 2 тёмный
 )
 
-data class Palette(
-    val name: String,
-    val bg: Int,
-    val text: Int,
-    val sub: Int,
-    val accent: Int,
-    val bgRes: Int
-)
+data class Palette(val name: String, val c1: Int, val c2: Int)
+
+private fun pal(n: String, a: Long, b: Long) = Palette(n, a.toInt(), b.toInt())
 
 val PALETTES = listOf(
-    Palette("Ночь", 0xFF1B1B2F.toInt(), 0xFFFFFFFF.toInt(), 0xFFB0B8D0.toInt(), 0xFFB388FF.toInt(), R.drawable.bg_t0),
-    Palette("Закат", 0xFFC2185B.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFE0E6.toInt(), 0xFFFFD54F.toInt(), R.drawable.bg_t1),
-    Palette("Океан", 0xFF0B4F9C.toInt(), 0xFFFFFFFF.toInt(), 0xFFC5E1FF.toInt(), 0xFF80DEEA.toInt(), R.drawable.bg_t2),
-    Palette("Мята", 0xFFDFF5E8.toInt(), 0xFF1B3B2F.toInt(), 0xFF4F7A66.toInt(), 0xFF00A86B.toInt(), R.drawable.bg_t3)
+    pal("Ночь", 0xFF1B1B2F, 0xFF3A1C71),
+    pal("Закат", 0xFFFF512F, 0xFFDD2476),
+    pal("Океан", 0xFF0575E6, 0xFF021B79),
+    pal("Мята", 0xFFC8F7DC, 0xFFE8F5E9),
+    pal("Лес", 0xFF134E5E, 0xFF71B280),
+    pal("Лаванда", 0xFFE0C3FC, 0xFF8EC5FC),
+    pal("Персик", 0xFFFFECD2, 0xFFFCB69F),
+    pal("Космос", 0xFF0F0C29, 0xFF302B63),
+    pal("Неон", 0xFFFC00FF, 0xFF00DBDE),
+    pal("Графит", 0xFF232526, 0xFF414345),
+    pal("Малина", 0xFFEB3349, 0xFFF45C43),
+    pal("Лёд", 0xFFE0EAFC, 0xFFCFDEF3),
+    pal("Золото", 0xFFF7971E, 0xFFFFD200),
+    pal("Ягода", 0xFF6A11CB, 0xFF2575FC)
 )
 
+val COLORS: List<Int> = listOf(
+    0xFF7C4DFF, 0xFF3F51B5, 0xFF2196F3, 0xFF00BCD4, 0xFF009688, 0xFF4CAF50,
+    0xFFCDDC39, 0xFFFFEB3B, 0xFFFFA000, 0xFFFF5722, 0xFFE91E63, 0xFF9C27B0,
+    0xFF212121, 0xFF607D8B, 0xFFFFFFFF, 0xFFFFCDD2
+).map { it.toInt() }
+
 val SWATCHES: List<Int> = listOf(
-    0xFF7C4DFF, 0xFF2196F3, 0xFF009688, 0xFF4CAF50, 0xFFFFA000, 0xFFE91E63
+    0xFF7C4DFF, 0xFF2196F3, 0xFF00BCD4, 0xFF009688, 0xFF4CAF50, 0xFFCDDC39,
+    0xFFFFC107, 0xFFFF9800, 0xFFFF5722, 0xFFE91E63, 0xFF9C27B0, 0xFF607D8B
 ).map { it.toInt() }
 
 val DAYS = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
@@ -74,12 +107,124 @@ object Store {
 
     fun settings(c: Context): Settings {
         val p = prefs(c)
-        return Settings(p.getBoolean("lite", false), p.getBoolean("notify", false), p.getInt("theme", 0))
+        val d = Settings()
+        return Settings(
+            lite = p.getBoolean("lite", d.lite),
+            notify = p.getBoolean("notify", d.notify),
+            theme = p.getInt("theme", d.theme),
+            bgMode = p.getInt("bgMode", d.bgMode),
+            c1 = p.getInt("c1", d.c1),
+            c2 = p.getInt("c2", d.c2),
+            font = p.getFloat("font", d.font),
+            alpha = p.getFloat("alpha", d.alpha),
+            dim = p.getFloat("dim", d.dim),
+            corner = p.getInt("corner", d.corner),
+            text = p.getInt("text", d.text)
+        )
     }
 
     fun saveSettings(c: Context, s: Settings) {
-        prefs(c).edit().putBoolean("lite", s.lite).putBoolean("notify", s.notify)
-            .putInt("theme", s.theme).apply()
+        prefs(c).edit()
+            .putBoolean("lite", s.lite).putBoolean("notify", s.notify)
+            .putInt("theme", s.theme).putInt("bgMode", s.bgMode)
+            .putInt("c1", s.c1).putInt("c2", s.c2)
+            .putFloat("font", s.font).putFloat("alpha", s.alpha).putFloat("dim", s.dim)
+            .putInt("corner", s.corner).putInt("text", s.text)
+            .apply()
+    }
+}
+
+object Photo {
+    fun file(c: Context) = File(c.filesDir, "bg.jpg")
+
+    fun import(c: Context, uri: Uri): Boolean {
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            c.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= 900 || bounds.outHeight / (sample * 2) >= 900) {
+                sample *= 2
+            }
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            val src = c.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, opts)
+            } ?: return false
+            val orient = c.contentResolver.openInputStream(uri)?.use {
+                ExifInterface(it).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL
+                )
+            } ?: ExifInterface.ORIENTATION_NORMAL
+            val deg = when (orient) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                else -> 0f
+            }
+            val m = Matrix()
+            m.postRotate(deg)
+            val k = 900f / maxOf(src.width, src.height)
+            if (k < 1f) m.postScale(k, k)
+            val out = Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
+            FileOutputStream(file(c)).use { out.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+}
+
+data class Look(val text: Int, val sub: Int, val accent: Int, val solid: Int)
+
+object Bg {
+    fun colors(s: Settings): Pair<Int, Int> =
+        if (s.bgMode == 1) {
+            s.c1 to s.c2
+        } else {
+            val p = PALETTES[s.theme.coerceIn(0, PALETTES.lastIndex)]
+            p.c1 to p.c2
+        }
+
+    fun look(c: Context, s: Settings): Look {
+        val (a, b) = colors(s)
+        val photoOn = s.bgMode == 2 && !s.lite && Photo.file(c).exists()
+        val la = ColorUtils.calculateLuminance(a)
+        val lb = ColorUtils.calculateLuminance(b)
+        val lum = if (s.lite) la else (la + lb) / 2
+        val darkText = when (s.text) {
+            1 -> false
+            2 -> true
+            else -> !photoOn && lum > 0.55
+        }
+        return if (darkText) {
+            Look(0xFF1B1B1B.toInt(), 0xFF555555.toInt(), 0xFF1565C0.toInt(), a)
+        } else {
+            Look(0xFFFFFFFF.toInt(), 0xFFC8CFDF.toInt(), 0xFFFFD54F.toInt(), a)
+        }
+    }
+
+    fun make(c: Context, s: Settings): Bitmap {
+        val photo = if (s.bgMode == 2 && Photo.file(c).exists()) {
+            BitmapFactory.decodeFile(Photo.file(c).path)
+        } else null
+        val w = photo?.width ?: 800
+        val h = photo?.height ?: 400
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(out)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.alpha = (s.alpha * 255).toInt()
+        if (photo != null) {
+            cv.drawBitmap(photo, 0f, 0f, p)
+            val d = Paint()
+            d.color = android.graphics.Color.BLACK
+            d.alpha = (s.dim * s.alpha * 255).toInt()
+            cv.drawRect(0f, 0f, w.toFloat(), h.toFloat(), d)
+        } else {
+            val (a, b) = colors(s)
+            p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), a, b, Shader.TileMode.CLAMP)
+            val r = s.corner * c.resources.displayMetrics.density
+            cv.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), r, r, p)
+        }
+        return out
     }
 }
 

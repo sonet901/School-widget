@@ -9,9 +9,12 @@ import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.updateAll
+import androidx.glance.appwidget.state.updateAppWidgetState
+import androidx.glance.state.PreferencesGlanceStateDefinition
 import java.util.Calendar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,8 +52,21 @@ object Notifier {
 }
 
 object Updater {
+    private val TICK = longPreferencesKey("tick")
+
     suspend fun refreshNow(c: Context) {
-        LessonWidget().updateAll(c)
+        try {
+            val widget = LessonWidget()
+            val ids = GlanceAppWidgetManager(c).getGlanceIds(LessonWidget::class.java)
+            for (id in ids) {
+                updateAppWidgetState(c, PreferencesGlanceStateDefinition, id) { prefs ->
+                    prefs.toMutablePreferences().apply { this[TICK] = System.currentTimeMillis() }
+                }
+                widget.update(c, id)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
         Notifier.update(c)
         schedule(c)
     }

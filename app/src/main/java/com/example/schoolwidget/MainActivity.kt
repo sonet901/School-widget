@@ -4,70 +4,35 @@ package com.example.schoolwidget
 
 import android.Manifest
 import android.app.TimePickerDialog
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val notifPerm =
@@ -95,12 +60,26 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun App(askNotif: () -> Unit) {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     var lessons by remember { mutableStateOf(Store.lessons(ctx)) }
     var settings by remember { mutableStateOf(Store.settings(ctx)) }
     var day by remember { mutableIntStateOf(Logic.dayIndex()) }
     var editing by remember { mutableStateOf<Lesson?>(null) }
     var adding by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch(Dispatchers.IO) {
+                if (Photo.import(ctx, uri)) {
+                    val n = settings.copy(bgMode = 2)
+                    settings = n
+                    Store.saveSettings(ctx, n)
+                    Updater.refresh(ctx)
+                }
+            }
+        }
+    }
 
     fun saveAll(list: List<Lesson>) {
         lessons = list
@@ -167,7 +146,12 @@ fun App(askNotif: () -> Unit) {
         )
     }
     if (showSettings) {
-        SettingsDialog(settings, { changeSettings(it) }, { showSettings = false })
+        SettingsDialog(
+            s = settings,
+            onChange = { changeSettings(it) },
+            onPickPhoto = { picker.launch("image/*") },
+            onDismiss = { showSettings = false }
+        )
     }
 }
 
@@ -252,17 +236,11 @@ fun LessonDialog(
                         Text("До ${Logic.fmt(end)}")
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SWATCHES.forEach { c ->
-                        Box(
-                            Modifier.size(30.dp).clip(CircleShape).background(Color(c))
-                                .then(
-                                    if (c == color) Modifier.border(3.dp, Color.White, CircleShape)
-                                    else Modifier
-                                )
-                                .clickable { color = c }
-                        )
-                    }
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SWATCHES.forEach { c -> ColorDot(c, c == color) { color = c } }
                 }
             }
         },
@@ -289,26 +267,136 @@ fun LessonDialog(
 }
 
 @Composable
-fun SettingsDialog(s: Settings, onChange: (Settings) -> Unit, onDismiss: () -> Unit) {
+fun ColorDot(c: Int, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(34.dp).clip(CircleShape).background(Color(c))
+            .then(
+                if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                else Modifier.border(1.dp, Color.Gray, CircleShape)
+            )
+            .clickable(onClick = onClick)
+    )
+}
+
+@Composable
+fun GradDot(a: Int, b: Int, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(42.dp).clip(CircleShape)
+            .background(Brush.linearGradient(listOf(Color(a), Color(b))))
+            .then(
+                if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                else Modifier.border(1.dp, Color.Gray, CircleShape)
+            )
+            .clickable(onClick = onClick)
+    )
+}
+
+@Composable
+fun SettingsDialog(
+    s: Settings,
+    onChange: (Settings) -> Unit,
+    onPickPhoto: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val ctx = LocalContext.current
+    var font by remember { mutableFloatStateOf(s.font) }
+    var alpha by remember { mutableFloatStateOf(s.alpha) }
+    var dim by remember { mutableFloatStateOf(s.dim) }
+    var corner by remember { mutableFloatStateOf(s.corner.toFloat()) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Настройки") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 SwitchRow("Лёгкий режим (без эффектов)", s.lite) { onChange(s.copy(lite = it)) }
                 SwitchRow("Уведомление на экране блокировки", s.notify) { onChange(s.copy(notify = it)) }
-                val ctx = LocalContext.current
                 OutlinedButton(onClick = { pinWidget(ctx) }) { Text("Добавить виджет на рабочий стол") }
-                Text("Тема виджета")
+
+                Text("Фон виджета", style = MaterialTheme.typography.titleSmall)
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    PALETTES.forEachIndexed { i, p ->
+                    listOf("Тема", "Свои цвета", "Фото").forEachIndexed { i, n ->
                         FilterChip(
-                            selected = s.theme == i,
-                            onClick = { onChange(s.copy(theme = i)) },
-                            label = { Text(p.name) }
+                            selected = s.bgMode == i,
+                            onClick = { onChange(s.copy(bgMode = i)) },
+                            label = { Text(n) }
+                        )
+                    }
+                }
+                when (s.bgMode) {
+                    0 -> Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PALETTES.forEachIndexed { i, p ->
+                            GradDot(p.c1, p.c2, s.theme == i) { onChange(s.copy(theme = i)) }
+                        }
+                    }
+                    1 -> {
+                        Text("Цвет 1")
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            COLORS.forEach { c -> ColorDot(c, s.c1 == c) { onChange(s.copy(c1 = c)) } }
+                        }
+                        Text("Цвет 2")
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            COLORS.forEach { c -> ColorDot(c, s.c2 == c) { onChange(s.copy(c2 = c)) } }
+                        }
+                    }
+                    else -> {
+                        OutlinedButton(onClick = onPickPhoto) { Text("Выбрать фото") }
+                        Text("Затемнение фото (чтобы текст читался)")
+                        Slider(
+                            value = dim,
+                            onValueChange = { dim = it },
+                            onValueChangeFinished = { onChange(s.copy(dim = dim)) },
+                            valueRange = 0f..0.8f
+                        )
+                    }
+                }
+
+                Text("Прозрачность фона")
+                Slider(
+                    value = alpha,
+                    onValueChange = { alpha = it },
+                    onValueChangeFinished = { onChange(s.copy(alpha = alpha)) },
+                    valueRange = 0.2f..1f
+                )
+                Text("Скругление углов")
+                Slider(
+                    value = corner,
+                    onValueChange = { corner = it },
+                    onValueChangeFinished = { onChange(s.copy(corner = corner.toInt())) },
+                    valueRange = 0f..40f
+                )
+                Text("Размер шрифта")
+                Slider(
+                    value = font,
+                    onValueChange = { font = it },
+                    onValueChangeFinished = { onChange(s.copy(font = font)) },
+                    valueRange = 0.8f..2f
+                )
+                Text("Цвет текста")
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf("Авто", "Светлый", "Тёмный").forEachIndexed { i, n ->
+                        FilterChip(
+                            selected = s.text == i,
+                            onClick = { onChange(s.copy(text = i)) },
+                            label = { Text(n) }
                         )
                     }
                 }
@@ -333,6 +421,8 @@ fun pinWidget(ctx: android.content.Context) {
             android.content.ComponentName(ctx, LessonWidgetReceiver::class.java), null, null
         )
     } else {
-        android.widget.Toast.makeText(ctx, "Лаунчер не поддерживает быстрое добавление", android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(
+            ctx, "Лаунчер не поддерживает быстрое добавление", android.widget.Toast.LENGTH_LONG
+        ).show()
     }
 }

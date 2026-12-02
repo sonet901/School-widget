@@ -2,11 +2,11 @@ package com.example.schoolwidget
 
 import android.content.Context
 import android.content.Intent
-import androidx.glance.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.ImageProvider
@@ -14,10 +14,13 @@ import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
@@ -32,35 +35,41 @@ import androidx.glance.unit.ColorProvider
 
 class LessonWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val st = Logic.state(context)
-        val s = Store.settings(context)
-        provideContent { WidgetContent(st, s) }
+        provideContent { WidgetContent(context) }
     }
 }
 
 @Composable
-private fun WidgetContent(st: DayState, s: Settings) {
-    val pal = PALETTES[s.theme.coerceIn(0, PALETTES.lastIndex)]
-    val textC = ColorProvider(Color(pal.text))
-    val subC = ColorProvider(Color(pal.sub))
-    val accC = ColorProvider(Color(pal.accent))
-    val bg = if (s.lite) {
-        GlanceModifier.background(ColorProvider(Color(pal.bg)))
+private fun WidgetContent(context: Context) {
+    // подписка на обновления: при каждом refresh виджет перечитывает данные
+    currentState<Preferences>()
+    val st = Logic.state(context)
+    val s = Store.settings(context)
+    val look = Bg.look(context, s)
+    val textC = ColorProvider(Color(look.text))
+    val subC = ColorProvider(Color(look.sub))
+    val accC = ColorProvider(Color(look.accent))
+    val k = s.font
+
+    val base = if (s.lite) {
+        GlanceModifier.background(ColorProvider(Color(look.solid).copy(alpha = s.alpha)))
     } else {
-        GlanceModifier.background(ImageProvider(pal.bgRes))
+        GlanceModifier
+            .background(ImageProvider(Bg.make(context, s)), contentScale = ContentScale.Crop)
+            .cornerRadius(s.corner.dp)
     }
 
     Column(
-        modifier = bg.fillMaxSize().padding(12.dp)
-            .clickable(actionStartActivity(Intent(LocalContext.current, MainActivity::class.java)))
+        modifier = base.fillMaxSize().padding(12.dp)
+            .clickable(actionStartActivity(Intent(context, MainActivity::class.java)))
     ) {
         Text(
             st.title,
-            style = TextStyle(color = textC, fontSize = 16.sp, fontWeight = FontWeight.Bold),
+            style = TextStyle(color = textC, fontSize = (15 * k).sp, fontWeight = FontWeight.Bold),
             maxLines = 1
         )
         if (st.subtitle.isNotEmpty()) {
-            Text(st.subtitle, style = TextStyle(color = subC, fontSize = 12.sp), maxLines = 1)
+            Text(st.subtitle, style = TextStyle(color = subC, fontSize = (11 * k).sp), maxLines = 1)
         }
         val p = st.progress
         if (!s.lite && p != null) {
@@ -73,7 +82,7 @@ private fun WidgetContent(st: DayState, s: Settings) {
             )
         }
         Spacer(GlanceModifier.height(8.dp))
-        st.lessons.take(7).forEach { l ->
+        st.lessons.take(8).forEach { l ->
             val isCur = st.current?.id == l.id
             Row(
                 modifier = GlanceModifier.fillMaxWidth().padding(vertical = 2.dp),
@@ -81,21 +90,21 @@ private fun WidgetContent(st: DayState, s: Settings) {
             ) {
                 if (!s.lite) {
                     Spacer(
-                        GlanceModifier.width(4.dp).height(14.dp)
+                        GlanceModifier.width(4.dp).height((14 * k).dp)
                             .background(ColorProvider(Color(l.color)))
                     )
                     Spacer(GlanceModifier.width(6.dp))
                 }
                 Text(
                     "${Logic.fmt(l.startMin)}–${Logic.fmt(l.endMin)}",
-                    style = TextStyle(color = subC, fontSize = 12.sp)
+                    style = TextStyle(color = subC, fontSize = (11 * k).sp)
                 )
                 Spacer(GlanceModifier.width(8.dp))
                 Text(
                     l.name + l.roomText(),
                     style = TextStyle(
                         color = if (isCur) accC else textC,
-                        fontSize = 13.sp,
+                        fontSize = (12 * k).sp,
                         fontWeight = if (isCur) FontWeight.Bold else FontWeight.Normal
                     ),
                     maxLines = 1
