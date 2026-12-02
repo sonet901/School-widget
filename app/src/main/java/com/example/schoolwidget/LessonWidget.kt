@@ -1,6 +1,8 @@
 package com.example.schoolwidget
 
 import android.content.Context
+import android.content.Intent
+import androidx.glance.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -50,7 +52,7 @@ private fun WidgetContent(st: DayState, s: Settings) {
 
     Column(
         modifier = bg.fillMaxSize().padding(12.dp)
-            .clickable(actionStartActivity<MainActivity>())
+            .clickable(actionStartActivity(Intent(LocalContext.current, MainActivity::class.java)))
     ) {
         Text(
             st.title,
