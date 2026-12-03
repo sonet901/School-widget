@@ -25,7 +25,8 @@ data class Lesson(
     val startMin: Int,
     val endMin: Int,
     val room: String,
-    val color: Int
+    val color: Int,
+    val date: String = "" // "" = обычный урок, иначе разовый на дату yyyy-MM-dd
 )
 
 data class Settings(
@@ -91,7 +92,7 @@ object Store {
             Lesson(
                 o.getLong("id"), o.getInt("day"), o.getString("name"),
                 o.getInt("start"), o.getInt("end"), o.optString("room"),
-                o.optInt("color", SWATCHES[0])
+                o.optInt("color", SWATCHES[0]), o.optString("date", "")
             )
         }
     }
@@ -102,10 +103,24 @@ object Store {
             arr.put(
                 JSONObject().put("id", l.id).put("day", l.day).put("name", l.name)
                     .put("start", l.startMin).put("end", l.endMin)
-                    .put("room", l.room).put("color", l.color)
+                    .put("room", l.room).put("color", l.color).put("date", l.date)
             )
         }
         prefs(c).edit().putString("lessons", arr.toString()).apply()
+    }
+
+    fun skips(c: Context): Set<String> =
+        prefs(c).getStringSet("skips", emptySet())?.toSet() ?: emptySet()
+
+    fun saveSkips(c: Context, set: Set<String>) {
+        prefs(c).edit().putStringSet("skips", set.toSet()).apply()
+    }
+
+    // удаляет разовые изменения за прошедшие дни
+    fun prune(c: Context) {
+        val today = Logic.dateKey(Calendar.getInstance())
+        saveLessons(c, lessons(c).filter { it.date.isEmpty() || it.date >= today })
+        saveSkips(c, skips(c).filter { it.substringBefore('|') >= today }.toSet())
     }
 
     fun settings(c: Context): Settings {
@@ -253,17 +268,18 @@ object Logic {
         return c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
     }
 
-    fun today(c: Context): List<Lesson> =
-        Store.lessons(c).filter { it.day == dayIndex() + 1 }.sortedBy { it.startMin }
+    fun dateKey(cal: Calendar): String =
+        "%04d-%02d-%02d".format(
+            cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH)
+        )
 
-    fun weekendText(): String {
-        val d = dayIndex()
-        return when {
-            d >= 5 -> "Выходной 🎉"
-            d == 4 -> "Завтра выходной 🎉"
-            else -> "До выходных: ${5 - d} дн."
-        }
-    }
+    fun lessonsFor(all: List<Lesson>, skips: Set<String>, date: String, dayNum: Int): List<Lesson> =
+        all.filter {
+            (it.date.isEmpty() && it.day == dayNum && "$date|${it.id}" !in skips) || it.date == date
+        }.sortedBy { it.startMin }
+
+    fun today(c: Context): List<Lesson> =
+        lessonsFor(Store.lessons(c), Store.skips(c), dateKey(Calendar.getInstance()), dayIndex() + 1)
 
     private fun dur(min: Int) = if (min >= 60) "${min / 60} ч ${min % 60} мин" else "$min мин"
 
@@ -298,8 +314,8 @@ object Logic {
                     null, null, ls
                 )
             }
-            ls.isEmpty() -> DayState("Сегодня уроков нет", weekendText(), null, null, ls)
-            else -> DayState("Уроки на сегодня закончились", "Молодец! ${weekendText()}", null, null, ls)
+            ls.isEmpty() -> DayState("Сегодня уроков нет", "", null, null, ls)
+            else -> DayState("Уроки на сегодня закончились", "", null, null, ls)
         }
     }
 }

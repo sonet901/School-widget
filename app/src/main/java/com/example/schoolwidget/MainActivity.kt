@@ -30,10 +30,22 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
+import java.util.Calendar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+
+val MONTHS = listOf("янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек")
+
+// дата нужного дня недели (dayIdx: 0 = Пн) в неделе со сдвигом offset
+fun weekDate(offset: Int, dayIdx: Int): Calendar {
+    val c = Calendar.getInstance()
+    val idx = (c.get(Calendar.DAY_OF_WEEK) + 5) % 7
+    c.add(Calendar.DAY_OF_YEAR, dayIdx - idx + offset * 7)
+    return c
+}
 
 class MainActivity : ComponentActivity() {
     private val notifPerm =
@@ -63,6 +75,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestHighRefreshRate()
+        Store.prune(this)
         Updater.refresh(this)
         setContent {
             MaterialTheme(
@@ -85,8 +98,10 @@ fun App(askNotif: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var lessons by remember { mutableStateOf(Store.lessons(ctx)) }
+    var skips by remember { mutableStateOf(Store.skips(ctx)) }
     var settings by remember { mutableStateOf(Store.settings(ctx)) }
     var day by remember { mutableIntStateOf(Logic.dayIndex()) }
+    var week by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<Lesson?>(null) }
     var adding by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -104,9 +119,21 @@ fun App(askNotif: () -> Unit) {
         }
     }
 
-    fun saveAll(list: List<Lesson>) {
-        lessons = list
-        Store.saveLessons(ctx, list)
+    val cal = weekDate(week, day)
+    val dateKey = Logic.dateKey(cal)
+    val dateLabel = "${cal.get(Calendar.DAY_OF_MONTH)} ${MONTHS[cal.get(Calendar.MONTH)]}"
+    val mon = weekDate(week, 0)
+    val sun = weekDate(week, 6)
+    val weekLabel = "${mon.get(Calendar.DAY_OF_MONTH)} ${MONTHS[mon.get(Calendar.MONTH)]} – " +
+        "${sun.get(Calendar.DAY_OF_MONTH)} ${MONTHS[sun.get(Calendar.MONTH)]}" +
+        (if (week == 0) " · эта неделя" else "")
+    val hasChanges = lessons.any { it.date == dateKey } || skips.any { it.startsWith("$dateKey|") }
+
+    fun persist(ls: List<Lesson>, sk: Set<String>) {
+        lessons = ls
+        skips = sk
+        Store.saveLessons(ctx, ls)
+        Store.saveSkips(ctx, sk)
         Updater.refresh(ctx)
     }
 
@@ -117,7 +144,35 @@ fun App(askNotif: () -> Unit) {
         Updater.refresh(ctx)
     }
 
-    val listFor = { d: Int -> lessons.filter { it.day == d + 1 }.sortedBy { it.startMin } }
+    fun saveLesson(n: Lesson, only: Boolean, orig: Lesson?) {
+        if (orig == null) {
+            persist(lessons + (if (only) n.copy(date = dateKey) else n), skips)
+        } else if (orig.date.isNotEmpty()) {
+            persist(lessons.map { if (it.id == orig.id) n.copy(date = orig.date) else it }, skips)
+        } else if (only) {
+            persist(
+                lessons + n.copy(id = System.currentTimeMillis(), date = dateKey),
+                skips + "$dateKey|${orig.id}"
+            )
+        } else {
+            persist(lessons.map { if (it.id == orig.id) n else it }, skips)
+        }
+    }
+
+    fun deleteLesson(l: Lesson, only: Boolean) {
+        if (l.date.isEmpty() && only) {
+            persist(lessons, skips + "$dateKey|${l.id}")
+        } else {
+            persist(lessons.filter { it.id != l.id }, skips)
+        }
+    }
+
+    fun resetDay() {
+        persist(
+            lessons.filter { it.date != dateKey },
+            skips.filterNot { it.startsWith("$dateKey|") }.toSet()
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -137,16 +192,46 @@ fun App(askNotif: () -> Unit) {
         }
     ) { pad ->
         Column(Modifier.padding(pad)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = { week -= 1 }) { Text("‹") }
+                Text(
+                    weekLabel, Modifier.weight(1f),
+                    textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall
+                )
+                TextButton(onClick = { week += 1 }) { Text("›") }
+            }
             TabRow(selectedTabIndex = day) {
                 DAYS.forEachIndexed { i, n ->
-                    Tab(selected = day == i, onClick = { day = i }, text = { Text(n) })
+                    val dc = weekDate(week, i)
+                    Tab(
+                        selected = day == i,
+                        onClick = { day = i },
+                        text = {
+                            Text(
+                                "$n\n${dc.get(Calendar.DAY_OF_MONTH)}",
+                                textAlign = TextAlign.Center, maxLines = 2
+                            )
+                        }
+                    )
                 }
             }
+            if (hasChanges) {
+                TextButton(
+                    onClick = { resetDay() },
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                ) { Text("Сбросить изменения на $dateLabel") }
+            }
+            val listFor = { w: Int, d: Int ->
+                Logic.lessonsFor(lessons, skips, Logic.dateKey(weekDate(w, d)), d + 1)
+            }
             if (settings.lite) {
-                DayList(listFor(day), settings) { editing = it }
+                DayList(listFor(week, day), settings) { editing = it }
             } else {
-                Crossfade(targetState = day, label = "day") { d ->
-                    DayList(listFor(d), settings) { editing = it }
+                Crossfade(targetState = week to day, label = "day") { (w, d) ->
+                    DayList(listFor(w, d), settings) { editing = it }
                 }
             }
         }
@@ -154,17 +239,17 @@ fun App(askNotif: () -> Unit) {
 
     if (adding) {
         LessonDialog(
-            initial = null, day = day,
-            onSave = { saveAll(lessons + it); adding = false },
+            initial = null, day = day, dateLabel = dateLabel,
+            onSave = { n, only -> saveLesson(n, only, null); adding = false },
             onDelete = null,
             onDismiss = { adding = false }
         )
     }
     editing?.let { e ->
         LessonDialog(
-            initial = e, day = day,
-            onSave = { n -> saveAll(lessons.map { if (it.id == n.id) n else it }); editing = null },
-            onDelete = { saveAll(lessons.filter { it.id != e.id }); editing = null },
+            initial = e, day = day, dateLabel = dateLabel,
+            onSave = { n, only -> saveLesson(n, only, e); editing = null },
+            onDelete = { only -> deleteLesson(e, only); editing = null },
             onDismiss = { editing = null }
         )
     }
@@ -230,6 +315,13 @@ fun LessonCard(l: Lesson, n: Int, s: Settings, onClick: () -> Unit) {
                     "${Logic.fmt(l.startMin)} – ${Logic.fmt(l.endMin)}${l.roomText()}",
                     style = MaterialTheme.typography.bodyMedium
                 )
+                if (l.date.isNotEmpty()) {
+                    Text(
+                        "Только в этот день",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
         }
     }
@@ -239,16 +331,19 @@ fun LessonCard(l: Lesson, n: Int, s: Settings, onClick: () -> Unit) {
 fun LessonDialog(
     initial: Lesson?,
     day: Int,
-    onSave: (Lesson) -> Unit,
-    onDelete: (() -> Unit)?,
+    dateLabel: String,
+    onSave: (Lesson, Boolean) -> Unit,
+    onDelete: ((Boolean) -> Unit)?,
     onDismiss: () -> Unit
 ) {
     val ctx = LocalContext.current
+    val locked = initial != null && initial.date.isNotEmpty()
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var room by remember { mutableStateOf(initial?.room ?: "") }
     var start by remember { mutableIntStateOf(initial?.startMin ?: (8 * 60 + 30)) }
     var end by remember { mutableIntStateOf(initial?.endMin ?: (9 * 60 + 15)) }
     var color by remember { mutableIntStateOf(initial?.color ?: SWATCHES[0]) }
+    var only by remember { mutableStateOf(locked) }
 
     fun pick(cur: Int, set: (Int) -> Unit) {
         TimePickerDialog(ctx, { _, h, m -> set(h * 60 + m) }, cur / 60, cur % 60, true).show()
@@ -258,7 +353,10 @@ fun LessonDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initial == null) "Новый урок (${DAYS[day]})" else "Урок") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(
                     value = name, onValueChange = { name = it },
                     label = { Text("Предмет") }, singleLine = true
@@ -281,6 +379,15 @@ fun LessonDialog(
                 ) {
                     SWATCHES.forEach { c -> ColorDot(c, c == color) { color = c } }
                 }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Только на $dateLabel", Modifier.weight(1f))
+                    Switch(checked = only, onCheckedChange = { only = it }, enabled = !locked)
+                }
+                Text(
+                    if (only) "После этого дня вернётся обычное расписание"
+                    else "Будет повторяться каждую неделю",
+                    style = MaterialTheme.typography.labelMedium
+                )
             }
         },
         confirmButton = {
@@ -291,14 +398,25 @@ fun LessonDialog(
                             initial?.id ?: System.currentTimeMillis(),
                             initial?.day ?: (day + 1),
                             name.trim(), start, end, room.trim(), color
-                        )
+                        ),
+                        only
                     )
                 }
             }) { Text("Сохранить") }
         },
         dismissButton = {
             Row {
-                if (onDelete != null) TextButton(onClick = onDelete) { Text("Удалить") }
+                if (onDelete != null) {
+                    TextButton(onClick = { onDelete(only) }) {
+                        Text(
+                            when {
+                                locked -> "Удалить"
+                                only -> "Убрать на день"
+                                else -> "Удалить везде"
+                            }
+                        )
+                    }
+                }
                 TextButton(onClick = onDismiss) { Text("Отмена") }
             }
         }
