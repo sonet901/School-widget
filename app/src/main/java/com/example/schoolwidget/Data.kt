@@ -39,7 +39,10 @@ data class Settings(
     val alpha: Float = 1f,
     val dim: Float = 0.35f,
     val corner: Int = 22,
-    val text: Int = 0 // 0 авто, 1 светлый, 2 тёмный
+    val text: Int = 0, // 0 авто, 1 светлый, 2 тёмный
+    val numbers: Boolean = true,
+    val emoji: Boolean = true,
+    val cols: Int = 1
 )
 
 data class Palette(val name: String, val c1: Int, val c2: Int)
@@ -119,7 +122,10 @@ object Store {
             alpha = p.getFloat("alpha", d.alpha),
             dim = p.getFloat("dim", d.dim),
             corner = p.getInt("corner", d.corner),
-            text = p.getInt("text", d.text)
+            text = p.getInt("text", d.text),
+            numbers = p.getBoolean("numbers", d.numbers),
+            emoji = p.getBoolean("emoji", d.emoji),
+            cols = p.getInt("cols", d.cols)
         )
     }
 
@@ -130,6 +136,7 @@ object Store {
             .putInt("c1", s.c1).putInt("c2", s.c2)
             .putFloat("font", s.font).putFloat("alpha", s.alpha).putFloat("dim", s.dim)
             .putInt("corner", s.corner).putInt("text", s.text)
+            .putBoolean("numbers", s.numbers).putBoolean("emoji", s.emoji).putInt("cols", s.cols)
             .apply()
     }
 }
@@ -249,26 +256,71 @@ object Logic {
     fun today(c: Context): List<Lesson> =
         Store.lessons(c).filter { it.day == dayIndex() + 1 }.sortedBy { it.startMin }
 
+    fun weekendText(): String {
+        val d = dayIndex()
+        return when {
+            d >= 5 -> "Выходной 🎉"
+            d == 4 -> "Завтра выходной 🎉"
+            else -> "До выходных: ${5 - d} дн."
+        }
+    }
+
+    private fun dur(min: Int) = if (min >= 60) "${min / 60} ч ${min % 60} мин" else "$min мин"
+
     fun state(c: Context): DayState {
+        val s = Store.settings(c)
         val ls = today(c)
         val now = nowMin()
         val cur = ls.firstOrNull { now >= it.startMin && now < it.endMin }
         val next = ls.firstOrNull { it.startMin > now }
+        fun num(l: Lesson) = ls.indexOf(l) + 1
         return when {
             cur != null -> {
                 val len = maxOf(1, cur.endMin - cur.startMin)
+                val head = (if (s.numbers) "Урок ${num(cur)} из ${ls.size} · " else "") +
+                    "ещё ${dur(cur.endMin - now)}"
+                val tail = if (next != null) {
+                    "Дальше: ${next.label(s)} в ${fmt(next.startMin)}"
+                } else "Это последний урок"
                 DayState(
-                    "${cur.name} до ${fmt(cur.endMin)}${cur.roomText()}",
-                    if (next != null) "Дальше: ${next.name} в ${fmt(next.startMin)}" else "Это последний урок",
+                    "${cur.label(s)} до ${fmt(cur.endMin)}${cur.roomText()}",
+                    "$head\n$tail",
                     (now - cur.startMin) * 100 / len, cur, ls
                 )
             }
-            next != null -> DayState(
-                "Перемена. Дальше: ${next.name}",
-                "В ${fmt(next.startMin)}${next.roomText()}", null, null, ls
-            )
-            ls.isEmpty() -> DayState("Сегодня уроков нет", "", null, null, ls)
-            else -> DayState("Уроки на сегодня закончились", "", null, null, ls)
+            next != null -> {
+                val wait = dur(next.startMin - now)
+                val title = if (next == ls.first()) "Уроки начнутся через $wait" else "Перемена · ещё $wait"
+                val pre = if (s.numbers) "${num(next)} урок · " else ""
+                DayState(
+                    title,
+                    "Дальше: $pre${next.label(s)} в ${fmt(next.startMin)}${next.roomText()}",
+                    null, null, ls
+                )
+            }
+            ls.isEmpty() -> DayState("Сегодня уроков нет", weekendText(), null, null, ls)
+            else -> DayState("Уроки на сегодня закончились", "Молодец! ${weekendText()}", null, null, ls)
         }
     }
 }
+
+fun emojiFor(name: String): String {
+    val n = name.lowercase()
+    val map = listOf(
+        "математ" to "🧮", "алгебр" to "📐", "геометр" to "📐", "физкульт" to "⚽",
+        "физра" to "⚽", "физик" to "⚛️", "хими" to "🧪", "биолог" to "🧬",
+        "истори" to "🏛️", "географ" to "🌍", "русск" to "📖", "литератур" to "📚",
+        "англ" to "🇬🇧", "немец" to "🇩🇪", "француз" to "🇫🇷", "информат" to "💻",
+        "музык" to "🎵", "рисован" to "🎨", "изо" to "🎨", "технолог" to "🔧",
+        "труд" to "🔧", "обж" to "🧯", "обществ" to "👥", "окружающ" to "🌳",
+        "природ" to "🌳", "чтени" to "📚", "право" to "⚖️", "астроном" to "🔭",
+        "шахмат" to "♟️", "разговор" to "💬"
+    )
+    for ((key, e) in map) {
+        if (n.contains(key)) return "$e "
+    }
+    return ""
+}
+
+fun Lesson.label(s: Settings): String =
+    if (s.emoji && name.firstOrNull()?.isLetterOrDigit() == true) emojiFor(name) + name else name

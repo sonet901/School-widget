@@ -12,11 +12,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,7 +29,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.ColorUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -38,8 +39,30 @@ class MainActivity : ComponentActivity() {
     private val notifPerm =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
+    @Suppress("DEPRECATION")
+    private fun requestHighRefreshRate() {
+        try {
+            val d = windowManager.defaultDisplay
+            val cur = d.mode
+            val best = d.supportedModes
+                .filter {
+                    it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight
+                }
+                .maxByOrNull { it.refreshRate }
+            if (best != null) {
+                val lp = window.attributes
+                lp.preferredDisplayModeId = best.modeId
+                lp.preferredRefreshRate = best.refreshRate
+                window.attributes = lp
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestHighRefreshRate()
         Updater.refresh(this)
         setContent {
             MaterialTheme(
@@ -120,10 +143,10 @@ fun App(askNotif: () -> Unit) {
                 }
             }
             if (settings.lite) {
-                DayList(listFor(day), true) { editing = it }
+                DayList(listFor(day), settings) { editing = it }
             } else {
                 Crossfade(targetState = day, label = "day") { d ->
-                    DayList(listFor(d), false) { editing = it }
+                    DayList(listFor(d), settings) { editing = it }
                 }
             }
         }
@@ -156,7 +179,7 @@ fun App(askNotif: () -> Unit) {
 }
 
 @Composable
-fun DayList(list: List<Lesson>, lite: Boolean, onClick: (Lesson) -> Unit) {
+fun DayList(list: List<Lesson>, s: Settings, onClick: (Lesson) -> Unit) {
     if (list.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("Уроков нет. Нажми «+»")
@@ -166,19 +189,35 @@ fun DayList(list: List<Lesson>, lite: Boolean, onClick: (Lesson) -> Unit) {
             contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(list, key = { it.id }) { l -> LessonCard(l, lite) { onClick(l) } }
+            itemsIndexed(list, key = { _, item -> item.id }) { i, l ->
+                LessonCard(l, i + 1, s) { onClick(l) }
+            }
         }
     }
 }
 
 @Composable
-fun LessonCard(l: Lesson, lite: Boolean, onClick: () -> Unit) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().then(if (lite) Modifier else Modifier.animateContentSize())
-    ) {
+fun LessonCard(l: Lesson, n: Int, s: Settings, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (!lite) {
+            if (s.numbers) {
+                if (s.lite) {
+                    Text("$n.", style = MaterialTheme.typography.titleMedium)
+                } else {
+                    val dark = ColorUtils.calculateLuminance(l.color) > 0.5
+                    Box(
+                        Modifier.size(34.dp).clip(CircleShape).background(Color(l.color)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "$n",
+                            color = if (dark) Color(0xFF1B1B1B) else Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+            } else if (!s.lite) {
                 Box(
                     Modifier.width(6.dp).height(40.dp)
                         .clip(RoundedCornerShape(3.dp)).background(Color(l.color))
@@ -186,7 +225,7 @@ fun LessonCard(l: Lesson, lite: Boolean, onClick: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(l.name, style = MaterialTheme.typography.titleMedium)
+                Text(l.label(s), style = MaterialTheme.typography.titleMedium)
                 Text(
                     "${Logic.fmt(l.startMin)} – ${Logic.fmt(l.endMin)}${l.roomText()}",
                     style = MaterialTheme.typography.bodyMedium
@@ -222,7 +261,7 @@ fun LessonDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name, onValueChange = { name = it },
-                    label = { Text("Предмет (можно с эмодзи)") }, singleLine = true
+                    label = { Text("Предмет") }, singleLine = true
                 )
                 OutlinedTextField(
                     value = room, onValueChange = { room = it },
@@ -314,7 +353,20 @@ fun SettingsDialog(
             ) {
                 SwitchRow("Лёгкий режим (без эффектов)", s.lite) { onChange(s.copy(lite = it)) }
                 SwitchRow("Уведомление на экране блокировки", s.notify) { onChange(s.copy(notify = it)) }
+                SwitchRow("Нумеровать уроки (1, 2, 3...)", s.numbers) { onChange(s.copy(numbers = it)) }
+                SwitchRow("Эмодзи у предметов", s.emoji) { onChange(s.copy(emoji = it)) }
                 OutlinedButton(onClick = { pinWidget(ctx) }) { Text("Добавить виджет на рабочий стол") }
+
+                Text("Колонок в виджете", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(1, 2).forEach { n ->
+                        FilterChip(
+                            selected = s.cols == n,
+                            onClick = { onChange(s.copy(cols = n)) },
+                            label = { Text("$n") }
+                        )
+                    }
+                }
 
                 Text("Фон виджета", style = MaterialTheme.typography.titleSmall)
                 Row(

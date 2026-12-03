@@ -40,7 +40,7 @@ object Notifier {
         val b = Notification.Builder(c, CH)
             .setSmallIcon(android.R.drawable.ic_menu_agenda)
             .setContentTitle(st.title)
-            .setContentText(st.subtitle)
+            .setContentText(st.subtitle.replace("\n", " · "))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)

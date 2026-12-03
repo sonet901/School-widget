@@ -41,7 +41,6 @@ class LessonWidget : GlanceAppWidget() {
 
 @Composable
 private fun WidgetContent(context: Context) {
-    // подписка на обновления: при каждом refresh виджет перечитывает данные
     currentState<Preferences>()
     val st = Logic.state(context)
     val s = Store.settings(context)
@@ -69,7 +68,11 @@ private fun WidgetContent(context: Context) {
             maxLines = 1
         )
         if (st.subtitle.isNotEmpty()) {
-            Text(st.subtitle, style = TextStyle(color = subC, fontSize = (11 * k).sp), maxLines = 1)
+            Text(
+                st.subtitle,
+                style = TextStyle(color = subC, fontSize = (11 * k).sp),
+                maxLines = 2
+            )
         }
         val p = st.progress
         if (!s.lite && p != null) {
@@ -82,34 +85,111 @@ private fun WidgetContent(context: Context) {
             )
         }
         Spacer(GlanceModifier.height(8.dp))
-        st.lessons.take(8).forEach { l ->
-            val isCur = st.current?.id == l.id
-            Row(
-                modifier = GlanceModifier.fillMaxWidth().padding(vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (!s.lite) {
-                    Spacer(
-                        GlanceModifier.width(4.dp).height((14 * k).dp)
-                            .background(ColorProvider(Color(l.color)))
-                    )
-                    Spacer(GlanceModifier.width(6.dp))
+
+        val shown = st.lessons.take(if (s.cols == 2) 10 else 8)
+        if (s.cols == 2) {
+            val half = (shown.size + 1) / 2
+            Row(modifier = GlanceModifier.fillMaxWidth()) {
+                Column(modifier = GlanceModifier.defaultWeight()) {
+                    shown.take(half).forEachIndexed { i, l ->
+                        LessonCell(l, i + 1, st.current?.id == l.id, s, textC, subC, accC)
+                    }
                 }
-                Text(
-                    "${Logic.fmt(l.startMin)}–${Logic.fmt(l.endMin)}",
-                    style = TextStyle(color = subC, fontSize = (11 * k).sp)
-                )
                 Spacer(GlanceModifier.width(8.dp))
-                Text(
-                    l.name + l.roomText(),
-                    style = TextStyle(
-                        color = if (isCur) accC else textC,
-                        fontSize = (12 * k).sp,
-                        fontWeight = if (isCur) FontWeight.Bold else FontWeight.Normal
-                    ),
-                    maxLines = 1
-                )
+                Column(modifier = GlanceModifier.defaultWeight()) {
+                    shown.drop(half).forEachIndexed { i, l ->
+                        LessonCell(l, half + i + 1, st.current?.id == l.id, s, textC, subC, accC)
+                    }
+                }
             }
+        } else {
+            shown.forEachIndexed { i, l ->
+                LessonRow(l, i + 1, st.current?.id == l.id, s, textC, subC, accC)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LessonRow(
+    l: Lesson, n: Int, cur: Boolean, s: Settings,
+    textC: ColorProvider, subC: ColorProvider, accC: ColorProvider
+) {
+    val k = s.font
+    Row(
+        modifier = GlanceModifier.fillMaxWidth().padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (!s.lite) {
+            Spacer(
+                GlanceModifier.width(4.dp).height((14 * k).dp)
+                    .background(ColorProvider(Color(l.color)))
+            )
+            Spacer(GlanceModifier.width(6.dp))
+        }
+        if (s.numbers) {
+            Text(
+                "$n",
+                style = TextStyle(color = accC, fontSize = (12 * k).sp, fontWeight = FontWeight.Bold)
+            )
+            Spacer(GlanceModifier.width(6.dp))
+        }
+        Text(
+            "${Logic.fmt(l.startMin)}–${Logic.fmt(l.endMin)}",
+            style = TextStyle(color = subC, fontSize = (11 * k).sp)
+        )
+        Spacer(GlanceModifier.width(8.dp))
+        Text(
+            l.label(s) + l.roomText(),
+            style = TextStyle(
+                color = if (cur) accC else textC,
+                fontSize = (12 * k).sp,
+                fontWeight = if (cur) FontWeight.Bold else FontWeight.Normal
+            ),
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun LessonCell(
+    l: Lesson, n: Int, cur: Boolean, s: Settings,
+    textC: ColorProvider, subC: ColorProvider, accC: ColorProvider
+) {
+    val k = s.font
+    Row(
+        modifier = GlanceModifier.fillMaxWidth().padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (!s.lite) {
+            Spacer(
+                GlanceModifier.width(4.dp).height((28 * k).dp)
+                    .background(ColorProvider(Color(l.color)))
+            )
+            Spacer(GlanceModifier.width(6.dp))
+        }
+        if (s.numbers) {
+            Text(
+                "$n",
+                style = TextStyle(color = accC, fontSize = (13 * k).sp, fontWeight = FontWeight.Bold)
+            )
+            Spacer(GlanceModifier.width(6.dp))
+        }
+        Column {
+            Text(
+                l.label(s),
+                style = TextStyle(
+                    color = if (cur) accC else textC,
+                    fontSize = (12 * k).sp,
+                    fontWeight = if (cur) FontWeight.Bold else FontWeight.Normal
+                ),
+                maxLines = 1
+            )
+            Text(
+                "${Logic.fmt(l.startMin)}–${Logic.fmt(l.endMin)}${l.roomText()}",
+                style = TextStyle(color = subC, fontSize = (10 * k).sp),
+                maxLines = 1
+            )
         }
     }
 }

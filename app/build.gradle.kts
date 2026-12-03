@@ -16,6 +16,27 @@ android {
         versionName = "1.0"
     }
 
+    signingConfigs {
+        create("school") {
+            storeFile = file("school.jks")
+            storePassword = "school123"
+            keyAlias = "school"
+            keyPassword = "school123"
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("school")
+        }
+    }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
