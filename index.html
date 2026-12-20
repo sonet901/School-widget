@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<!--
+  ПРОМТ №1 · «Расписание на главном экране» — инструкция для ChatGPT 6.3 Astra.
+  Это НЕ приложение: это готовый текст-промт, который объясняет Astra, что делать.
+  Сохрани как index.html, открой в браузере → «Скопировать промт» → вставь в чат Astra.
+  Alt+C — скопировать целиком.
+-->
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Промт №1 · Расписание + виджет — инструкции для ChatGPT 6.3 Astra</title>
+<meta name="description" content="Готовый мега-промт для ChatGPT 6.3 Astra: объясняет, как сделать мобильное приложение с виджетом расписания уроков — максимально удобно, до мелочей.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='2' width='26' height='28' rx='4' fill='%23FAF7EE' stroke='%232B4A9B' stroke-width='2'/%3E%3Cline x1='9' y1='2' x2='9' y2='30' stroke='%23D9482B' stroke-width='1.5'/%3E%3Cline x1='13' y1='10' x2='25' y2='10' stroke='%232B4A9B' stroke-width='2'/%3E%3Cline x1='13' y1='16' x2='25' y2='16' stroke='%232B4A9B' stroke-width='2'/%3E%3Cline x1='13' y1='22' x2='21' y2='22' stroke='%232B4A9B' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=Manrope:wght@400;500;600;700;800&family=Caveat:wght@500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ============ ПАЛИТРА «ШКОЛЬНАЯ ТЕТРАДЬ В КЛЕТКУ» ============ */
+:root{
+  --desk:#EAE5D6; --paper:#FAF7EE; --paper2:#F3EFE2;
+  --ink:#1E2A5E; --ink2:#2B4A9B; --text:#2A2E42; --mut:#5C6280; --dim:#8B90A8;
+  --red:#D9482B; --redD:#C23A20; --redDD:#A93118;
+  --hl:#FFE066; --hl2:#D8F26E; --green:#3E8E4E; --amber:#D98E1B; --violet:#7A4FBF; --pink:#FFB3C1;
+  --cell:rgba(43,74,153,.085); --line:rgba(30,42,94,.16); --line2:rgba(30,42,94,.3);
+  --nav-h:62px;
+  --font-d:'Unbounded',system-ui,sans-serif;
+  --font-b:'Manrope',system-ui,sans-serif;
+  --font-h:'Caveat',cursive;
+  --font-m:'JetBrains Mono',ui-monospace,monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  background:var(--desk); color:var(--text); font-family:var(--font-b);
+  font-size:15.5px; line-height:1.6; overflow-x:hidden; -webkit-font-smoothing:antialiased;
+  background-image:
+    linear-gradient(var(--cell) 1px,transparent 1px),
+    linear-gradient(90deg,var(--cell) 1px,transparent 1px);
+  background-size:26px 26px;
+}
+::selection{background:var(--hl);color:var(--ink)}
+/* скроллбары в языке тетради */
+::-webkit-scrollbar{width:11px;height:11px}
+::-webkit-scrollbar-track{background:var(--paper2)}
+::-webkit-scrollbar-thumb{background:var(--ink2);border-radius:8px;border:2.5px solid var(--paper2)}
+::-webkit-scrollbar-thumb:hover{background:var(--red)}
+*{scrollbar-width:thin;scrollbar-color:var(--ink2) var(--paper2)}
+button{font-family:inherit;color:inherit;background:none;border:none;cursor:pointer}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2.5px solid var(--red);outline-offset:2px;border-radius:6px}
+.ic{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.grain{position:fixed;inset:0;z-index:80;pointer-events:none;opacity:.055;mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
+.wash{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.06;color:var(--ink2);transition:color 1.2s ease;
+  background:radial-gradient(75% 55% at 80% 0%,currentColor,transparent 70%)}
+body[data-zone="how"] .wash{color:var(--green)}
+
+/* ============ ВЕРХНЯЯ ПАНЕЛЬ ============ */
+.topbar{position:fixed;top:0;left:0;right:0;height:var(--nav-h);z-index:50;
+  display:flex;align-items:center;gap:14px;padding:0 clamp(14px,3vw,30px);
+  background:rgba(250,247,238,.86);backdrop-filter:blur(12px) saturate(140%);-webkit-backdrop-filter:blur(12px) saturate(140%);
+  border-bottom:1.5px solid var(--line);
+  transform:translateY(-100%);animation:drop .65s .1s cubic-bezier(.2,.9,.25,1) forwards}
+@keyframes drop{to{transform:translateY(0)}}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand svg{flex:none}
+.brand b{font-family:var(--font-d);font-weight:700;font-size:13px;color:var(--ink);letter-spacing:.03em;white-space:nowrap}
+.brand small{display:block;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:700}
+.top-links{display:flex;gap:2px;margin-left:6px}
+.top-links a{font-size:13px;font-weight:700;color:var(--mut);padding:8px 12px;border-radius:9px;position:relative;transition:.2s}
+.top-links a:hover{color:var(--ink);background:rgba(43,74,153,.07)}
+.top-links a.active{color:var(--ink)}
+.top-links a.active::after{content:"";position:absolute;left:11px;right:11px;bottom:4px;height:5px;border-radius:3px;background:linear-gradient(100deg,var(--hl),var(--hl2));z-index:-1}
+.top-right{margin-left:auto;display:flex;align-items:center;gap:9px}
+.chars-badge{font-family:var(--font-m);font-size:11.5px;font-weight:500;color:var(--mut);border:1.5px dashed var(--line2);padding:6px 11px;border-radius:9px;white-space:nowrap}
+.chars-badge b{color:var(--ink);font-weight:700}
+.snd-btn{display:flex;align-items:center;gap:7px;height:38px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line2);color:var(--mut);font-size:12px;font-weight:800;transition:.2s;background:var(--paper)}
+.snd-btn:hover{color:var(--ink);border-color:var(--ink2)}
+.snd-btn[aria-pressed="true"]{color:var(--green);border-color:rgba(62,142,78,.5)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;font-weight:800;font-size:14px;
+  padding:11px 18px;border-radius:11px;transition:transform .15s,box-shadow .2s,background .2s,border-color .2s,color .2s;white-space:nowrap}
+.btn:active{transform:translateY(1px) scale(.99)}
+.btn-p{background:var(--redD);color:#FFF8EE;box-shadow:0 5px 0 var(--redDD),0 12px 24px -8px rgba(194,58,32,.5)}
+.btn-p:hover{background:var(--red);transform:translateY(-2px);box-shadow:0 7px 0 var(--redDD),0 16px 30px -8px rgba(194,58,32,.55)}
+.btn-p:active{transform:translateY(2px);box-shadow:0 2px 0 var(--redDD)}
+.btn-o{border:1.5px solid var(--ink2);color:var(--ink);background:var(--paper)}
+.btn-o:hover{background:var(--ink2);color:var(--paper);transform:translateY(-1px)}
+.btn-g{color:var(--mut);padding:10px 12px}
+.btn-g:hover{color:var(--red)}
+.btn.copied{background:var(--green)!important;box-shadow:0 5px 0 #2E6B3B,0 12px 24px -8px rgba(62,142,78,.5)!important}
+.icon-btn{width:38px;height:38px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:10px;border:1.5px solid var(--line2);color:var(--mut);background:var(--paper);transition:.2s}
+.icon-btn:hover{color:var(--red);border-color:var(--red);transform:translateY(-1px) rotate(-3deg)}
+#progressBar{position:fixed;top:var(--nav-h);left:0;height:3px;width:0;z-index:51;background:linear-gradient(90deg,var(--red),var(--amber));border-radius:0 3px 3px 0;transition:width .1s linear}
+
+/* ============ ШАПКА-МАСТХЕД ============ */
+main{position:relative;z-index:1}
+.wrap{max-width:1280px;margin:0 auto;padding:0 clamp(14px,3vw,32px)}
+.masthead{padding:calc(var(--nav-h) + clamp(34px,6vh,66px)) 0 30px;max-width:920px}
+.kicker{display:inline-flex;align-items:center;gap:8px;font-size:11px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:var(--redD);
+  border:1.5px solid rgba(194,58,32,.45);padding:7px 14px;border-radius:99px;background:rgba(217,72,43,.06)}
+.kicker .ic{width:13px;height:13px}
+.masthead h1{font-family:var(--font-d);font-weight:900;font-size:clamp(30px,5vw,54px);line-height:1.12;color:var(--ink);margin:20px 0 6px;letter-spacing:-.01em}
+.circled{position:relative;display:inline-block;padding:0 6px}
+.circled svg{position:absolute;inset:-14% -7%;width:114%;height:128%;overflow:visible;pointer-events:none}
+.circled path{fill:none;stroke:var(--red);stroke-width:3;stroke-linecap:round;stroke-dasharray:640;stroke-dashoffset:640;opacity:.85}
+body.booted .circled path{animation:draw 1.1s .9s ease forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.hand-sub{font-family:var(--font-h);font-size:clamp(21px,2.6vw,27px);color:var(--redD);font-weight:700;transform:rotate(-.6deg);margin:6px 0 14px}
+.masthead .lead{color:var(--mut);font-size:16.5px;max-width:720px}
+.masthead .lead b{color:var(--ink)}
+.meta-chips{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 22px}
+.mchip{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:800;color:var(--ink);
+  border:1.5px solid var(--line2);background:var(--paper);padding:7px 13px;border-radius:99px}
+.mchip .ic{width:13px;height:13px;color:var(--mc,var(--ink2))}
+.mchip b{font-family:var(--font-m);font-weight:700}
+.cta-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.cta-note{font-family:var(--font-h);font-size:20px;color:var(--mut);transform:rotate(-1deg);display:flex;align-items:center;gap:8px}
+.cta-note svg{flex:none}
+.boot-a{opacity:0;transform:translateY(22px)}
+body.booted .boot-a{animation:up .75s cubic-bezier(.2,.85,.25,1) forwards;animation-delay:var(--d,0s)}
+@keyframes up{to{opacity:1;transform:none}}
+
+/* ============ РАСКЛАДКА: ОГЛАВЛЕНИЕ + ЛИСТ ============ */
+.layout{display:grid;grid-template-columns:236px minmax(0,1fr);gap:clamp(18px,3vw,42px);align-items:start;padding-bottom:30px}
+.toc{position:sticky;top:calc(var(--nav-h) + 18px);max-height:calc(100vh - var(--nav-h) - 36px);overflow-y:auto;
+  padding:16px 12px 14px;border:1.5px solid var(--line);border-radius:14px;background:rgba(250,247,238,.8);backdrop-filter:blur(6px)}
+.toc::-webkit-scrollbar{width:8px}
+.toc h4{font-size:10px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);padding:0 8px 9px}
+.toc a{display:flex;align-items:baseline;gap:9px;padding:6.5px 8px;border-radius:8px;font-size:12.5px;font-weight:700;color:var(--mut);transition:.18s;position:relative}
+.toc a i{font-style:normal;font-family:var(--font-m);font-size:10px;color:var(--dim);min-width:18px}
+.toc a:hover{color:var(--ink);background:rgba(43,74,153,.07)}
+.toc a.active{color:var(--ink);background:linear-gradient(100deg,rgba(255,224,102,.75),rgba(216,242,110,.55))}
+.toc a.active i{color:var(--redD)}
+.toc-foot{margin-top:12px;padding:10px 8px 2px;border-top:1.5px dashed var(--line)}
+.toc-foot span{font-size:10.5px;font-weight:800;color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
+.read-track{height:6px;border-radius:4px;background:var(--paper2);border:1px solid var(--line);margin-top:7px;overflow:hidden}
+.read-fill{height:100%;width:0;background:linear-gradient(90deg,var(--hl),var(--hl2));transition:width .15s linear}
+.toc-strip{display:none;gap:6px;overflow-x:auto;padding:4px 2px 12px;margin-bottom:6px}
+.toc-strip::-webkit-scrollbar{height:7px}
+.toc-strip a{flex:none;font-size:11.5px;font-weight:800;color:var(--mut);border:1.5px solid var(--line2);background:var(--paper);padding:6px 11px;border-radius:99px;transition:.2s}
+.toc-strip a.active{color:var(--ink);background:linear-gradient(100deg,var(--hl),var(--hl2));border-color:transparent}
+
+/* ---- Лист тетради ---- */
+.sheet-zone{position:relative;min-width:0}
+.sheet{position:relative;background:var(--paper);border:1.5px solid var(--line);border-radius:6px;
+  box-shadow:0 2px 0 rgba(30,42,94,.08),0 24px 60px -28px rgba(30,42,94,.35);
+  background-image:linear-gradient(var(--cell) 1px,transparent 1px),linear-gradient(90deg,var(--cell) 1px,transparent 1px);
+  background-size:26px 26px;padding:34px clamp(20px,4vw,46px) 44px clamp(20px,6vw,84px);
+  scroll-margin-top:calc(var(--nav-h) + 18px)}
+body.booted .sheet{animation:sheetIn .9s .3s cubic-bezier(.2,.85,.25,1) backwards}
+@keyframes sheetIn{from{opacity:0;transform:translateY(36px) rotate(.5deg)}}
+.sheet::before{content:"";position:absolute;top:0;bottom:0;left:clamp(14px,4.6vw,62px);width:2px;background:rgba(217,72,43,.45)}
+.hole{position:absolute;left:16px;width:17px;height:17px;border-radius:50%;background:var(--desk);
+  box-shadow:inset 0 1.5px 3px rgba(30,42,94,.35),0 1px 0 rgba(255,255,255,.7)}
+.hole.h1{top:5%}.hole.h2{top:94%}
+.sheet-head{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;padding-bottom:18px;border-bottom:2px solid var(--ink);margin-bottom:6px;position:relative}
+.sheet-head .who{flex:1;min-width:230px}
+.sheet-head .who h2{font-family:var(--font-d);font-weight:900;font-size:clamp(19px,2.6vw,26px);color:var(--ink);line-height:1.2}
+.sheet-head .who p{font-size:12.5px;color:var(--mut);margin-top:6px;font-weight:600}
+.sheet-head .who p b{color:var(--redD)}
+.stamp{font-family:var(--font-h);font-weight:700;font-size:21px;line-height:1.05;color:var(--redD);text-align:center;
+  border:2.5px dashed rgba(194,58,32,.65);border-radius:10px;padding:9px 15px;transform:rotate(-5deg);
+  background:rgba(217,72,43,.045);flex:none;user-select:none}
+.stamp small{display:block;font-size:13px;color:var(--mut)}
+.sheet-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:12px 0 4px}
+.sheet-tools .hint{font-size:11.5px;color:var(--dim);font-weight:600}
+.mini-btn{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:800;color:var(--ink2);
+  border:1.5px solid var(--line2);padding:7px 12px;border-radius:9px;background:var(--paper);transition:.2s}
+.mini-btn:hover{border-color:var(--ink2);background:rgba(43,74,153,.07);transform:translateY(-1px)}
+.mini-btn .ic{width:14px;height:14px}
+
+/* ---- Секции промта ---- */
+.psec{position:relative;padding:26px 0 10px;border-bottom:1.5px dashed var(--line);scroll-margin-top:calc(var(--nav-h) + 18px)}
+.psec:last-of-type{border-bottom:none}
+.psec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:12px}
+.sec-num{position:absolute;left:calc(-1 * clamp(20px,6vw,84px) + 8px);top:26px;width:38px;text-align:center;
+  font-family:var(--font-d);font-weight:700;font-size:14px;color:var(--zc,var(--ink2));
+  border:2px solid var(--zc,var(--ink2));border-radius:50%;height:38px;display:flex;align-items:center;justify-content:center;
+  background:var(--paper);transition:transform .25s,background .25s,color .25s}
+.psec:hover .sec-num{transform:rotate(-8deg) scale(1.06);background:var(--zc,var(--ink2));color:var(--paper)}
+.psec-title{font-family:var(--font-d);font-weight:700;font-size:clamp(15px,1.9vw,18.5px);color:var(--ink);letter-spacing:.01em;line-height:1.3}
+.psec-chars{margin-left:auto;font-family:var(--font-m);font-size:10px;color:var(--dim);flex:none}
+.sec-copy{flex:none;width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--dim);border:1.5px solid transparent;transition:.2s;align-self:center}
+.sec-copy:hover{color:var(--redD);border-color:rgba(194,58,32,.5);background:rgba(217,72,43,.06);transform:rotate(-6deg)}
+.sec-copy .ic{width:14px;height:14px}
+.pbody{font-family:var(--font-m);font-size:13.2px;line-height:1.78;color:var(--text);white-space:pre-wrap;word-wrap:break-word;padding-bottom:16px}
+.pbody mark{background:linear-gradient(100deg,var(--hl),var(--hl2));background-repeat:no-repeat;background-size:0% 82%;background-position:0 60%;
+  color:var(--ink);padding:1px 4px;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone;font-weight:700;
+  transition:background-size .9s cubic-bezier(.3,.7,.2,1) .25s}
+.psec.in .pbody mark{background-size:100% 82%}
+.psec.head-sec{padding-top:18px}
+.psec.head-sec .pbody{color:var(--ink2)}
+.psec.head-sec .sec-num{border-style:dashed}
+.signature{font-family:var(--font-h);font-size:23px;color:var(--redD);transform:rotate(-1.2deg);text-align:right;padding:14px 6px 0;font-weight:700}
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .65s ease,transform .65s cubic-bezier(.2,.8,.25,1)}
+.reveal.in{opacity:1;transform:none}
+
+/* ---- Стикеры на полях ---- */
+.sticky-note{position:absolute;right:-196px;width:172px;padding:16px 15px 14px;z-index:3;
+  background:linear-gradient(160deg,#FFF3B0,#FFE98A);border-radius:3px;
+  box-shadow:0 12px 26px -10px rgba(30,42,94,.4);font-family:var(--font-h);font-weight:700;font-size:19px;line-height:1.2;color:#4A3A10;
+  transform:rotate(var(--rot,2deg));animation:bob 7s ease-in-out infinite;will-change:transform}
+.sticky-note::before{content:"";position:absolute;top:-11px;left:50%;transform:translateX(-50%) rotate(-2deg);width:74px;height:22px;
+  background:rgba(255,255,255,.5);border:1px solid rgba(30,42,94,.12);border-radius:2px}
+.sticky-note.pink{background:linear-gradient(160deg,#FFD3DC,var(--pink));color:#6B2438}
+.sticky-note.green{background:linear-gradient(160deg,#E4F5C8,#CDEDA4);color:#2E4A18}
+@keyframes bob{50%{translate:0 -7px}}
+@media (max-width:1560px){.sticky-note{display:none}}
+
+/* ============ КАК ИСПОЛЬЗОВАТЬ ============ */
+#how{padding:52px 0 64px;scroll-margin-top:calc(var(--nav-h) + 18px)}
+.how-head{margin-bottom:24px}
+.how-head .kicker{color:var(--green);border-color:rgba(62,142,78,.45);background:rgba(62,142,78,.06)}
+.how-head h2{font-family:var(--font-d);font-weight:900;font-size:clamp(23px,3.2vw,34px);color:var(--ink);margin-top:16px}
+.how-head p{color:var(--mut);max-width:640px;margin-top:6px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.step{background:var(--paper);border:1.5px solid var(--line);border-radius:8px;padding:22px;position:relative;overflow:hidden;
+  box-shadow:0 14px 34px -20px rgba(30,42,94,.35);transition:transform .25s,box-shadow .25s}
+.step:hover{transform:translateY(-4px) rotate(-.4deg);box-shadow:0 22px 44px -20px rgba(30,42,94,.45)}
+.step b.num{font-family:var(--font-d);font-weight:900;font-size:42px;line-height:1;color:var(--sc,var(--ink2))}
+.step h3{font-size:16.5px;font-weight:800;color:var(--ink);margin:12px 0 6px}
+.step p{font-size:13.5px;color:var(--mut)}
+.step p code{font-family:var(--font-m);font-size:12px;background:linear-gradient(100deg,var(--hl),var(--hl2));color:var(--ink);padding:1px 7px;border-radius:5px;font-weight:700}
+.step::after{content:"";position:absolute;right:-26px;top:-26px;width:92px;height:92px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--sc,var(--ink2)) 14%,transparent),transparent 70%)}
+.warn-card{margin-top:14px;display:flex;gap:14px;align-items:flex-start;background:rgba(217,72,43,.06);
+  border:1.5px dashed rgba(194,58,32,.5);border-radius:8px;padding:17px 19px}
+.warn-card .ic{color:var(--redD);width:21px;height:21px;margin-top:2px}
+.warn-card b{color:var(--redD)}
+.warn-card p{font-size:13.5px;color:var(--text)}
+.end-cta{margin-top:26px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:var(--paper);border:1.5px solid var(--line);border-radius:8px;padding:20px 22px;
+  box-shadow:0 14px 34px -20px rgba(30,42,94,.35)}
+.end-cta .txt{flex:1;min-width:220px}
+.end-cta .txt b{font-family:var(--font-d);font-size:15.5px;color:var(--ink);display:block}
+.end-cta .txt span{font-size:12.5px;color:var(--mut)}
+.end-cta .hand{font-family:var(--font-h);font-size:20px;color:var(--redD);transform:rotate(-1.5deg)}
+
+/* ============ ФУТЕР / ТОСТЫ / КОНФЕТТИ ============ */
+footer{border-top:2px solid var(--ink);padding:22px 0 34px;background:rgba(250,247,238,.6)}
+.foot{display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--mut)}
+.foot .hand{font-family:var(--font-h);font-size:18px;color:var(--ink2)}
+.foot .mid{margin-left:auto;display:flex;align-items:center;gap:7px}
+kbd{font-family:var(--font-m);font-size:10.5px;border:1.5px solid var(--line2);border-bottom-width:3px;border-radius:5px;padding:2px 7px;background:var(--paper);color:var(--ink);font-weight:700}
+#toasts{position:fixed;left:18px;bottom:18px;z-index:100;display:flex;flex-direction:column;gap:9px;max-width:min(380px,calc(100vw - 36px))}
+.toast{display:flex;align-items:center;gap:11px;padding:12px 15px;border-radius:6px;font-size:13px;font-weight:700;color:var(--ink);
+  background:var(--paper);border:1.5px solid var(--line2);border-left:5px solid var(--tc,var(--ink2));
+  box-shadow:0 16px 40px -14px rgba(30,42,94,.45);transform:rotate(-.4deg);animation:tin .35s cubic-bezier(.2,.9,.3,1.2)}
+.toast.out{animation:tout .3s ease forwards}
+@keyframes tin{from{opacity:0;transform:translateY(14px) rotate(-2deg)}}
+@keyframes tout{to{opacity:0;transform:translateX(-16px)}}
+.toast .ic{color:var(--tc);width:17px;height:17px}
+.toast small{display:block;font-size:11px;color:var(--mut);font-weight:600}
+.pcl{position:fixed;z-index:99;width:9px;height:6px;pointer-events:none;border-radius:1px}
+
+/* ============ АДАПТИВ ============ */
+@media (max-width:1080px){
+  .layout{grid-template-columns:1fr}
+  .toc{display:none}
+  .toc-strip{display:flex}
+}
+@media (max-width:760px){
+  .top-links{display:none}
+  .chars-badge{display:none}
+  .snd-btn span{display:none}
+  .snd-btn{padding:0 10px}
+  #btnCopyTop .lbl{display:none}
+  .sheet::before,.hole{display:none}
+  .sec-num{position:static;width:32px;height:32px;font-size:12px;flex:none;align-self:center}
+  .psec-head{align-items:center}
+  .steps{grid-template-columns:1fr}
+  .pbody{font-size:12.6px}
+  .stamp{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  html{scroll-behavior:auto}
+  .reveal,.boot-a{opacity:1;transform:none}
+  .psec .pbody mark{background-size:100% 82%}
+  .circled path{stroke-dashoffset:0}
+}
+</style>
+</head>
+<body data-zone="doc">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M4 19h16"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></symbol>
+  <symbol id="i-volx" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6m0-6l-5 6"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z"/><path d="M13.5 7.5l3 3"/></symbol>
+  <symbol id="i-select" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M9 12h6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5L22 20H2L12 3.5z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.2" r=".6" fill="currentColor"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m0 0l-5.5-5.5M19 12l-5.5 5.5"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+</svg>
+
+<div class="grain" aria-hidden="true"></div>
+<div class="wash" aria-hidden="true"></div>
+
+<!-- ============ ПАНЕЛЬ ============ -->
+<header class="topbar">
+  <a class="brand" href="#top" aria-label="Наверх">
+    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="2" width="26" height="28" rx="4" fill="#FAF7EE" stroke="#2B4A9B" stroke-width="2"/><line x1="9" y1="2" x2="9" y2="30" stroke="#D9482B" stroke-width="1.5"/><line x1="13" y1="10" x2="25" y2="10" stroke="#2B4A9B" stroke-width="2"/><line x1="13" y1="16" x2="25" y2="16" stroke="#2B4A9B" stroke-width="2"/><line x1="13" y1="22" x2="21" y2="22" stroke="#2B4A9B" stroke-width="2"/></svg>
+    <span><b>ПРОМТ №1</b><small>расписание × виджет</small></span>
+  </a>
+  <nav class="top-links" aria-label="Разделы страницы">
+    <a href="#doc" data-zone-link="doc" class="active">Промт</a>
+    <a href="#how" data-zone-link="how">Как использовать</a>
+  </nav>
+  <div class="top-right">
+    <span class="chars-badge"><b id="topChars">0</b> симв.</span>
+    <button class="snd-btn" id="btnSound" aria-pressed="true" title="Звук интерфейса: вкл/выкл">
+      <svg class="ic"><use href="#i-vol" id="sndUse"/></svg><span id="sndLbl">звук вкл</span>
+    </button>
+    <button class="icon-btn" id="btnDlTop" title="Скачать промт .md" aria-label="Скачать промт в Markdown"><svg class="ic"><use href="#i-download"/></svg></button>
+    <button class="btn btn-p" id="btnCopyTop"><svg class="ic"><use href="#i-copy"/></svg><span class="lbl">Скопировать промт</span></button>
+  </div>
+</header>
+<div id="progressBar" aria-hidden="true"></div>
+
+<main id="top">
+  <!-- ============ МАСТХЕД ============ -->
+  <div class="wrap">
+    <div class="masthead">
+      <span class="kicker boot-a" style="--d:.05s"><svg class="ic"><use href="#i-pen"/></svg>готовый промт · инструкции, а не приложение</span>
+      <h1 class="boot-a" style="--d:.12s"><span class="circled">Промт<svg viewBox="0 0 200 70" preserveAspectRatio="none" aria-hidden="true"><path d="M18 35 C 14 12, 90 4, 130 7 C 176 10, 196 22, 193 37 C 190 56, 130 66, 78 64 C 34 62, 12 52, 18 32"/></svg></span> для ChatGPT 6.3&nbsp;Astra</h1>
+      <div class="hand-sub boot-a" style="--d:.2s">я не делаю работу за Astra — я объясняю ей, что делать ↓</div>
+      <p class="lead boot-a" style="--d:.26s">Ниже — цельный текст-инструкция: он говорит Astra, <b>какое приложение сделать</b> (расписание уроков с виджетом на главном экране), <b>как именно</b> — до мелочей, до максимума удобства, — и <b>по каким критериям ты примешь работу</b>. Скопируй целиком, вставь в чат Astra, отправь. Дальше пиши «продолжай», пока проект не будет готов.</p>
+      <div class="meta-chips boot-a" style="--d:.32s">
+        <span class="mchip" style="--mc:var(--ink2)"><svg class="ic"><use href="#i-list"/></svg><b id="metaSecs">16</b>&nbsp;разделов</span>
+        <span class="mchip" style="--mc:var(--red)"><svg class="ic"><use href="#i-pen"/></svg><b id="metaChars">0</b>&nbsp;символов</span>
+        <span class="mchip" style="--mc:var(--amber)"><svg class="ic"><use href="#i-clock"/></svg>≈<b id="metaRead">0</b>&nbsp;мин чтения</span>
+        <span class="mchip" style="--mc:var(--green)"><svg class="ic"><use href="#i-check"/></svg><b>12</b>&nbsp;критериев приёмки</span>
+      </div>
+      <div class="cta-row boot-a" style="--d:.38s">
+        <button class="btn btn-p" id="btnCopyHero"><svg class="ic"><use href="#i-copy"/></svg>Скопировать промт целиком</button>
+        <button class="btn btn-o" id="btnDlHero"><svg class="ic"><use href="#i-download"/></svg>Скачать .md</button>
+        <span class="cta-note"><svg width="34" height="26" viewBox="0 0 34 26" fill="none" stroke="#D9482B" stroke-width="2.2" stroke-linecap="round"><path d="M32 4C24 16 14 20 4 18m0 0l6-6M4 18l7 3"/></svg>копируется вместе с шапкой</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ ЛИСТ С ПРОМТОМ ============ -->
+  <div class="wrap layout" id="doc">
+    <aside class="toc" aria-label="Оглавление промта">
+      <h4>Оглавление</h4>
+      <nav id="tocList"></nav>
+      <div class="toc-foot">
+        <span>прочитано <b id="readPct">0%</b></span>
+        <div class="read-track"><div class="read-fill" id="readFill"></div></div>
+      </div>
+    </aside>
+
+    <div class="sheet-zone">
+      <nav class="toc-strip" id="tocStrip" aria-label="Оглавление промта (мобильное)"></nav>
+      <div class="sheet" id="sheet">
+        <i class="hole h1" aria-hidden="true"></i><i class="hole h2" aria-hidden="true"></i>
+        <div class="sheet-head">
+          <div class="who">
+            <h2>Техзадание для Astra: «Расписание на главном экране»</h2>
+            <p>кому: <b>ChatGPT 6.3 Astra</b> · от: меня · планка: <b>максимально ×3, до мелочей</b></p>
+          </div>
+          <div class="stamp" aria-hidden="true">скопировать<br>целиком<small>и вставить в чат</small></div>
+        </div>
+        <div class="sheet-tools">
+          <button class="mini-btn" id="btnSelect"><svg class="ic"><use href="#i-select"/></svg>Выделить весь текст</button>
+          <button class="mini-btn" id="btnCopySheet"><svg class="ic"><use href="#i-copy"/></svg>Скопировать</button>
+          <span class="hint">жёлтым подсвечены места, которые Astra любит «забыть» — следи за ними</span>
+        </div>
+        <div id="docBody"></div>
+        <div class="signature" aria-hidden="true">— и не останавливайся, пока не соберётся ✓</div>
+      </div>
+      <!-- стикеры позиционируются скриптом -->
+      <div class="sticky-note" data-for="5" style="--rot:2.4deg">это сердце промта! не дай Astra урезать виджеты</div>
+      <div class="sticky-note pink" data-for="6" style="--rot:-2.8deg">вот они, «мелочи». проверь каждое состояние</div>
+      <div class="sticky-note green" data-for="13" style="--rot:1.8deg">«продолжай» — волшебное слово. жми до конца</div>
+      <div class="sticky-note" data-for="14" style="--rot:-2deg">пока не всё ✓ — работу не принимай!</div>
+    </div>
+  </div>
+
+  <!-- ============ КАК ИСПОЛЬЗОВАТЬ ============ -->
+  <section id="how">
+    <div class="wrap">
+      <div class="how-head reveal">
+        <span class="kicker"><svg class="ic"><use href="#i-arrow"/></svg>после копирования</span>
+        <h2>Что делать с этим промтом</h2>
+        <p>Промт объясняет Astra всё само. Твоя работа — три действия и приёмка по критериям.</p>
+      </div>
+      <div class="steps">
+        <div class="step reveal" style="--sc:var(--ink2);transition-delay:.05s"><b class="num">01</b><h3>Вставь целиком</h3><p>Открой ChatGPT 6.3 Astra, вставь промт одним сообщением. В шапке впиши свой телефон: <code>iPhone</code> или <code>Android</code>. Не вписал — Astra сделает под обе.</p></div>
+        <div class="step reveal" style="--sc:var(--red);transition-delay:.15s"><b class="num">02</b><h3>Отправь → получи «Часть 1/N»</h3><p>Astra начнёт с допущений и дерева проекта, дальше пойдёт полный код по файлам. Обрыв между файлами — нормально, так задумано протоколом.</p></div>
+        <div class="step reveal" style="--sc:var(--green);transition-delay:.25s"><b class="num">03</b><h3>Пиши «продолжай»</h3><p>Пока не получишь все части и инструкцию сборки. Работу принимай только по 12 критериям из <code>§14</code> — они уже внутри промта.</p></div>
+      </div>
+      <div class="warn-card reveal">
+        <svg class="ic"><use href="#i-warn"/></svg>
+        <p><b>Если Astra зафилонит</b> — «остальное аналогично», TODO, псевдокод вместо кода — верни её к <b>§13</b>: это прямо запрещено. Требуй полный файл целиком, без сокращений.</p>
+      </div>
+      <div class="end-cta reveal">
+        <div class="txt"><b>Готов? Забирай промт.</b><span id="endChars">0 символов · 16 разделов · protocol «продолжай» внутри</span></div>
+        <span class="hand">одна кнопка — и он твой →</span>
+        <button class="btn btn-p" id="btnCopyEnd"><svg class="ic"><use href="#i-copy"/></svg>Скопировать промт</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span class="hand">промт — это текст, а не магия: правь под себя прямо в чате</span>
+    <span class="mid"><kbd>Alt</kbd>+<kbd>C</kbd> — скопировать · 2026</span>
+  </div>
+</footer>
+
+<div id="toasts" aria-live="polite"></div>
+<noscript><div style="position:fixed;inset:0;background:#FAF7EE;color:#1E2A5E;display:flex;align-items:center;justify-content:center;z-index:200;padding:30px;text-align:center;font-family:sans-serif">Для копирования промта нужен включённый JavaScript.</div></noscript>
+
+<script>
+"use strict";
+/* ================================================================
+   ТЕКСТ ПРОМТА — это и есть содержимое страницы.
+   ⟦…⟧ = жёлтый маркер (при копировании скобки убираются).
+================================================================ */
+const HEADER=
+`# ПРОМТ ДЛЯ CHATGPT 6.3 ASTRA
+
+Задача: сделай мне мобильное приложение «Расписание» с виджетом на главном экране телефона.
+
+Мой телефон: ⟦[впиши: iPhone / Android / обе — если оставлю пустым, делай под обе платформы]⟧.
+
+Планка: максимально, максимально и ещё раз максимально удобно. Продумай всё до мелочей, до максимума.
+
+Если ответ не помещается в одно сообщение — дели на части, я буду писать «продолжай».`;
+
+const SECS=[
+{n:1,id:"role",z:"var(--ink2)",t:"Роль и главное правило",b:
+`Работай как целая продуктовая команда в одном лице: сильный мобильный инженер, продуктовый дизайнер, UX-исследователь и QA-лид.
+
+Главное правило продукта: я узнаю «что сейчас, что дальше, где и сколько осталось» ⟦за 0 секунд⟧ — не открывая приложение, просто взглянув на главный экран или локскрин. Приложение я открываю редко и только чтобы что-то поменять: ~90% пользы живёт в виджете. ⟦Проектируй от виджета к приложению⟧, не наоборот.
+
+Как работать со мной:
+
+— ⟦Не задавай уточняющих вопросов⟧. Прими разумные значения по умолчанию, выпиши их списком (до 10 строк) в начале и сразу делай.
+
+— Каждое решение проверяй вопросом: «это удобно одной рукой, спросонья, за 2 секунды?» Нет — переделывай, прежде чем показать.
+
+— Никаких заглушек, TODO, «реализуйте сами», псевдокода и «остальное аналогично». Каждый файл — полностью.
+
+— Не выдумывай API: бери стабильные и проверенные, спорный выбор обоснуй одной строкой.`},
+{n:2,id:"ctx",z:"var(--ink2)",t:"Кто я и мои сценарии",b:
+`Я ученик/студент. Я смотрю расписание 10–20 раз в день: на перемене, в коридоре, спросонья, одной рукой, в наушниках, при плохом свете.
+
+Сценарии по важности:
+
+1. «Что дальше и где?» — взгляд на виджет, ≤2 секунды, в идеале без разблокировки (локскрин).
+
+2. «Сколько ещё сидеть?» — живой таймер до конца урока прямо в виджете.
+
+3. «Когда выходить?» — напоминание с учётом дороги до кабинета/корпуса.
+
+4. «Что задали?» — домашка бейджем, отметка «готово» не открывая приложение.
+
+5. «Поменяли расписание!» — замена урока на дату в 3 тапа, виджет обновился сразу.
+
+Сделай так, чтобы одноклассник разобрался ⟦без подсказок за 30 секунд⟧. Обучение не должно требоваться нигде.`},
+{n:3,id:"stack",z:"var(--ink2)",t:"Платформа и стек",b:
+`Определи платформу из шапки промта.
+
+Если iPhone: Swift + SwiftUI; виджеты — WidgetKit (TimelineProvider); интерактивные кнопки в виджете — App Intents; Live Activity и Dynamic Island — ActivityKit; хранение — SwiftData; уведомления — UserNotifications (time-sensitive). Минимум iOS 16; интерактив виджета — iOS 17+ с мягкой деградацией.
+
+Если Android: Kotlin + Jetpack Compose; виджеты — Glance во всех размерах с экраном конфигурации; Material You; Room + DataStore; фон — WorkManager; точные напоминания — AlarmManager.setExactAndAllowWhileIdle (корректно запроси разрешение exact alarms на Android 12+ и объясни зачем); каналы уведомлений по типам. Минимум Android 8.
+
+Если обе: Flutter (общий UI и логика) + нативные виджет-таргеты SwiftUI/WidgetKit и Kotlin/Glance; мост через home_widget: приложение пишет JSON-снапшот «сейчас/дальше/день», виджет рендерит его; логика времени продублирована тонким нативным слоем и покрыта тестами. Честно отметь ограничения моста.
+
+Общее для всех: ⟦офлайн-first⟧ (ноль обязательных запросов в сеть), данные только на устройстве, без рекламы/аналитики/платных сервисов, русский язык, 24-часовое время, неделя с понедельника, тёмная и светлая темы.`},
+{n:4,id:"data",z:"var(--ink2)",t:"Модель данных",b:
+`Спроектируй и реализуй схему:
+
+— Lesson: id, день/индекс цикла, порядок, предмет, учитель, кабинет, начало/конец (минуты от полуночи), подгруппа?, чётность (обе/чёт/нечёт), цвет, заметки.
+
+— BellSchedule: расписание звонков ОТДЕЛЬНО от предметов; ⟦вводится ОДИН раз⟧ и переиспользуется всеми днями; пресеты «обычный» и «сокращённый» день. Это ключевое удобство: я не ввожу время 40 раз.
+
+— Cycle: тип (недельный / чёт-нечёт / скользящий N дней), якорная дата, праздники-исключения. Чётность вычисляй ⟦ТОЛЬКО от якорной даты⟧, никогда не храни руками.
+
+— Override: замена или отмена на конкретную дату поверх шаблона.
+
+— Homework: предмет?, дедлайн, текст, готово.
+
+— Exam: предмет, дата, время, кабинет, важность.
+
+— Settings: тема, стиль виджета, минуты дороги, за сколько напоминать, тихие часы, время дайджеста.
+
+Правила: запрет пересечений уроков (валидация с понятным текстом ошибки), миграции схемы, экспорт/импорт JSON и ICS, кнопка демо-данных, полный сброс с подтверждением и отменой.`},
+{n:5,id:"widget",z:"var(--red)",t:"Виджеты — сердце продукта",b:
+`Сделай ⟦все размеры и поверхности⟧:
+
+— Small: статус (СЕЙЧАС / ДАЛЬШЕ / ПЕРЕМЕНА), предмет крупно, кабинет, таймер «осталось 23 мин» / «через 7 мин», микро-прогресс урока.
+
+— Medium: текущий урок с прогресс-баром + следующий (предмет, время, кабинет) + чип чётности.
+
+— Large: весь день лентой: прошедшие приглушены, текущий подсвечен цветом предмета с таймером, маркер «сейчас», бейджи «дз» и «замена».
+
+— Локскрин: компактная строка + круговой прогресс (iOS: rectangular/circular/inline; Android: компактный resizable-виджет).
+
+— StandBy / Always-On: приглушённая палитра, без выгорания.
+
+Интерактив без открытия приложения: кнопка «✓ дз готово» и стрелка «следующий день» (App Intents / Glance actions). Тап по уроку → карточка урока (deep link), тап по дате → день в приложении.
+
+Обновления: таймлайн строй ⟦на КАЖДУЮ границу звонка и перемены⟧, не «каждые 5 минут»; ночью — один entry «до утра»; учитывай бюджет перезагрузок WidgetKit. Снапшот рисуется мгновенно из локального кэша.
+
+Таймеры — ⟦только системные⟧ (Text(timerInterval:) / Chronometer), никаких ручных тиков: после сна телефона время обязано быть верным.
+
+Конфигурация при добавлении: стиль (стекло / плотный / минимал), цвета предметов или единый акцент, размер шрифта S/M/L, показывать ли дз.`},
+{n:6,id:"states",z:"var(--red)",t:"Машина состояний виджета",b:
+`Реализуй чистую функцию state(now, day, cycle, overrides) и покрой тестами ⟦КАЖДОЕ состояние⟧. У каждого — свой акцентный цвет, иконка, текст ≤2 строк, таймер:
+
+1. До уроков: первый урок, «через N мин», сколько всего сегодня.
+
+2. Идёт урок: предмет, кабинет, прогресс, «осталось N мин», следующий мелко.
+
+3. Перемена: «до звонка N мин», следующий урок и кабинет, «пора в кабинет».
+
+4. Последний урок: «дальше — домой», не пугай пустым «Дальше: —».
+
+5. Уроки кончились: «на сегодня всё» + первый урок завтра.
+
+6. Выходной/каникулы: позитивная пустота + «в понедельник: …».
+
+7. Расписания нет: дружелюбный призыв «добавь за 60 секунд», тап → онбординг.
+
+8. Замена: бейдж «замена», новые данные, уведомление «было → стало».
+
+9. Экзамен сегодня/скоро: особый акцент и обратный отсчёт.
+
+10. Данные устарели: ⟦НИКОГДА не показывай неверное время⟧ — покажи «данные устарели, обнови» с кнопкой.
+
+Инвариант: после сна телефона, смены суток и перевода часов всё верно без перезапуска приложения.`},
+{n:7,id:"app",z:"var(--green)",t:"Приложение: экраны",b:
+`— «Сегодня» (главный): лента дня с линией «сейчас», свайп между днями, крупная кнопка «+ урок» в нижней трети.
+
+— «Неделя»: сетка дней, тап → день, долгий тап → «скопировать на другой день».
+
+— Редактор урока: bottom sheet; предмет — автокомплит, запоминающий учителя/кабинет/цвет; время — один тап по слоту звонков; тап-зоны ≥44pt.
+
+— Онбординг ⟦≤60 секунд⟧, 3 шага: кто я → дни и цикл → звонки (готовые пресеты). Демо-данные одной кнопкой.
+
+— «ДЗ»: список по дедлайнам, свайп «готово», быстрый ввод из карточки урока.
+
+— «Экзамены»: карточки с отсчётом дней и чек-листом «что повторить».
+
+— Поиск по предметам, учителям, кабинетам.
+
+— Настройки: всё важное на первом экране, без лабиринтов; у каждого пункта — человеческое описание последствия.
+
+Ввод целого дня ≤2 минут: шаблон «такая же неделя», копирование дня, массовая правка.`},
+{n:8,id:"micro",z:"var(--green)",t:"Микро-UX до мелочей",b:
+`— ⟦Относительное время первично⟧: «осталось 12 мин», абсолютное — мелко рядом.
+
+— Одна рука: главные действия в нижней трети; свайп дня; долгий тап по уроку → быстрое меню (замена / отмена / дз / копировать).
+
+— Тактильный отклик: лёгкий tap на «готово», success на сохранении; никаких вибраций на ошибках ввода.
+
+— Анимации 150–250 мс, пружинные, никогда не блокируют ввод; уважай reduce motion.
+
+— Пустые состояния — с действием, не с грустью; ошибки — человеческим языком и кнопкой «что сделать».
+
+— Виджет и приложение всегда показывают одно и то же (единый движок и снапшот).
+
+— Холодный старт ≤1.5 с, всё рисуется из кэша; табличные цифры — ничего не прыгает при тиках таймера.
+
+— Удаление — всегда с undo-снекбаром; каждый жест дублируется видимой кнопкой.
+
+— Длинные названия («Спортзал (корпус Б)») и шрифт XXL — без обрезания смысла.
+
+— Каникулы отмечаю один раз в календаре — уведомления глохнут сами.`},
+{n:9,id:"notif",z:"var(--green)",t:"Уведомления: умные, не спам",b:
+`— «Через 10 мин физика, каб. 214 — ⟦пора выходить⟧»: время = начало − минуты дороги − настройка «за сколько»; time-sensitive / высокий приоритет.
+
+— Вечерний дайджест в заданное время: «Завтра 6 уроков, первый — алгебра в 8:30, дз: …»; в пустой день — молчи.
+
+— Дедлайн дз за час (настраивается); действие «готово» прямо в уведомлении.
+
+— Замена: мгновенно, с диффом «было → стало». Экзамен: за 3 дня и за день.
+
+— Тихие часы, выходные, каникулы — полная тишина; лимит уведомлений в день — настройка.
+
+— Каждый тип — отдельный канал/категория, отключается в один тап; ⟦дубликаты запрещены⟧ (идемпотентный id события).`},
+{n:10,id:"edge",z:"var(--amber)",t:"Краевые случаи — обработай все",b:
+`— Смена часового пояса и перевод часов: храни «время школы» (локальные минуты), не UTC-таймстемпы.
+
+— Чётность на стыке года и после каникул; скользящий цикл с пропуском праздников.
+
+— 29 февраля; день с одним уроком; неделя без уроков.
+
+— Два урока одновременно — ошибка валидации с понятным текстом.
+
+— Замена/отмена урока и отмена всего дня на конкретную дату.
+
+— Виджет добавлен ДО ввода данных; несколько виджетов разных настроек рядом.
+
+— Low-power mode; запрет уведомлений; отказ в exact alarms — мягкая деградация с объяснением.
+
+— Телефон спал всю ночь: утром виджет верен без открытия приложения.
+
+— Удаление всех данных → чистый онбординг; бэкап и восстановление JSON.`},
+{n:11,id:"nfr",z:"var(--amber)",t:"Качество и доступность",b:
+`Бюджеты: старт ≤1.5 с; виджет из сна ≤300 мс (кэш-снапшот); фоновые пробуждения — только на границах уроков, не чаще; размер ≤20 МБ (native) / ≤35 МБ (Flutter); crash-free ≥99.9%.
+
+Приватность: данные на устройстве; синхронизация — строго opt-in; экспорт — явным действием пользователя; без трекеров.
+
+Доступность: VoiceOver/Talkback читает виджет осмысленным предложением («Сейчас алгебра, кабинет 214, осталось 23 минуты»); контраст AA в обеих темах; тап-цели ≥44pt/48dp; ⟦цвет дублируется текстом и иконкой⟧ — цвет не единственный носитель смысла; крупный системный шрифт без наложений.`},
+{n:12,id:"mods",z:"var(--violet)",t:"Модули удобства — сделай все",b:
+`1) ⟦ДЗ и дедлайны⟧: привязка к уроку или отдельно; свайп «готово» с тактильным откликом и undo; бейдж «дз: N» в medium-виджете; кнопка «✓ дз» в виджете закрывает ближайшее; напоминание за час.
+
+2) ⟦Экзамены и контрольные⟧: карточки с отсчётом дней, особый акцент в виджете накануне и в день; чек-лист «что повторить»; после сдачи — архив.
+
+3) ⟦Фото-импорт (OCR)⟧: «сфоткай расписание» → распознавание НА УСТРОЙСТВЕ (VisionKit/Vision или ML Kit) → черновик таблицы на экране подтверждения: неуверенные ячейки подсвечены, всё правится тапом. НИКОГДА не сохраняй распознанное молча.
+
+4) ⟦Синхронизация (opt-in)⟧: выключена по умолчанию; iOS — CloudKit private db, Android — шифрованный бэкап; конфликты last-write-wins + журнал с откатом; офлайн-очередь; честный экран «что уходит и куда», кнопка «удалить облачные данные».
+
+5) ⟦Часы (Apple Watch / Wear OS)⟧: complication «следующий урок» с таймером; список дня; работает без телефона рядом (локальная копия данных).
+
+6) ⟦Темы виджета⟧: три стиля (стекло / плотный / минимал), акцент по предметам или единый, шрифт S/M/L, живое превью всех размеров в настройках; системные режимы iOS light/dark/tinted и Material You.
+
+7) ⟦Поделиться неделей⟧: экспорт самодостаточным снапшотом — сжатый JSON в URL-fragment (без сервера!) + QR; импорт в один тап с диффом «что изменится». Сценарий: староста раздал расписание классу за 10 секунд.
+
+8) ⟦Замены и отмены⟧: override на дату в 3 тапа из долгого тапа по уроку; бейдж «замена» в виджете мгновенно; замены хранятся отдельно и не портят шаблон недели.
+
+9) ⟦Вечерний дайджест⟧: одно спокойное уведомление в заданное время, текст собирается тем же движком, что и виджет, — расхождений быть не может; в выходные молчит.
+
+10) ⟦Live-активность⟧: iOS — ActivityKit: «идёт урок» на локскрине и в Dynamic Island с системным таймером и прогрессом; Android — постоянное уведомление с Chronometer; старт/стоп по границам звонков; выключается одним тумблером, в low-power упрощается.`},
+{n:13,id:"delivery",z:"var(--red)",t:"Формат ответа — строго",b:
+`Выдай результат строго по порядку:
+
+1. Допущения (≤10 строк) + резюме архитектуры (≤5 строк).
+
+2. Полное дерево проекта и таргетов.
+
+3. ⟦ПОЛНЫЙ код каждого файла⟧: модели; чистый движок state(now, day, cycle, overrides); unit-тесты движка (≥10 кейсов из состояний и краевых случаев); слой данных; все экраны; виджет-таргеты всех размеров; уведомления; настройки; RU-локализация.
+
+4. Пошаговая инструкция сборки с нуля: какой проект создать, какие таргеты/capabilities включить, куда положить каждый файл, как запустить и как добавить виджет на главный экран.
+
+5. Тест-план: 15 сценариев с шагами и ожидаемым результатом.
+
+6. Протокол частей: не помещаешься — дели на ⟦«Часть k/N»⟧, обрывай ТОЛЬКО между файлами, в конце части напиши, что будет дальше; по моей команде «продолжай» выдавай следующую часть без повторов и без потери контекста.
+
+Запрещено: «...», «остальное аналогично», TODO-заглушки, псевдокод, выдуманные API, платные сервисы, реклама и аналитика в коде.`},
+{n:14,id:"accept",z:"var(--green)",t:"Критерии приёмки (Definition of Done)",b:
+`Не считай работу готовой, пока не выполнено ВСЁ:
+
+1. Виджет Small/Medium/Large + локскрин корректны на границах звонков (±1 мин).
+
+2. «Что дальше и где?» читается с главного экрана без открытия приложения.
+
+3. Ввод одного дня ≤2 минут, всей недели ≤5 минут — проверь таймингом на демо-данных.
+
+4. Цикл/чётность считается от якорной даты; проверено минимум на трёх датах разных недель.
+
+5. Авиарежим: приложение и виджет полностью работают, данные локальны.
+
+6. «Пора выходить» учитывает дорогу и тихие часы и не дублируется.
+
+7. Замена/отмена на дату перекрывает шаблон и мгновенно меняет виджет.
+
+8. ДЗ закрывается свайпом и из виджета; вечерний дайджест приходит вовремя.
+
+9. Тёмная/светлая тема и крупный системный шрифт — без обрезаний и наложений.
+
+10. VoiceOver/Talkback озвучивает виджет осмысленным предложением.
+
+11. Таймеры верны после сна телефона, смены суток и перевода часов.
+
+12. ⟦Проект собирается с нуля⟧ по твоей инструкции; все файлы полные, без заглушек.`},
+{n:15,id:"start",z:"var(--ink2)",t:"Старт",b:
+`Начинай немедленно с Части 1: допущения → дерево проекта → код по файлам. На границе лимита сообщения остановись между файлами, напиши «Часть k/N — дальше: …» и жди мою команду ⟦«продолжай»⟧. В самом конце — «что улучшить дальше» (≤5 пунктов) и вопрос, что делать следующим. Погнали.`}
+];
+const TOC_SHORT=["Шапка","Роль","Сценарии","Стек","Данные","Виджеты","Состояния","Экраны","Микро-UX","Уведомления","Краевые","Качество","Модули","Формат ответа","Приёмка","Старт"];
+
+/* ================================================================
+   УТИЛИТЫ / СБОРКА ТЕКСТА
+================================================================ */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const strip=s=>s.replace(/⟦|⟧/g,"");
+const marked=s=>esc(s).replace(/⟦/g,"<mark>").replace(/⟧/g,"</mark>");
+const nf=new Intl.NumberFormat("ru-RU");
+const FULL=(()=>{const h=strip(HEADER);const body=SECS.map(s=>`## ${s.n}. ${s.t.toUpperCase()}\n\n${strip(s.b)}`).join("\n\n");return h+"\n\n"+body})();
+const CHARS=FULL.length,TOKENS=Math.round(CHARS/3),READ=Math.max(1,Math.round(CHARS/900));
+
+/* ================================================================
+   РЕНДЕР ДОКУМЕНТА / ОГЛАВЛЕНИЯ
+================================================================ */
+function renderDoc(){
+  const head=`<article class="psec head-sec reveal" id="sec-0" data-sec="0" style="--zc:var(--red)">
+    <span class="sec-num">#</span>
+    <div class="psec-head"><span class="psec-title">Шапка промта</span><span class="psec-chars">${nf.format(strip(HEADER).length)}</span>
+    <button class="sec-copy" data-copy="0" title="Скопировать раздел" aria-label="Скопировать шапку">${icon("copy")}</button></div>
+    <div class="pbody">${marked(HEADER)}</div></article>`;
+  const rest=SECS.map(s=>`<article class="psec reveal" id="sec-${s.n}" data-sec="${s.n}" style="--zc:${s.z}">
+    <span class="sec-num">${String(s.n).padStart(2,"0")}</span>
+    <div class="psec-head"><span class="psec-title">${esc(s.t)}</span><span class="psec-chars">${nf.format(strip(s.b).length)}</span>
+    <button class="sec-copy" data-copy="${s.n}" title="Скопировать раздел" aria-label="Скопировать раздел «${esc(s.t)}»">${icon("copy")}</button></div>
+    <div class="pbody">${marked(s.b)}</div></article>`).join("");
+  $("docBody").innerHTML=head+rest;
+  $("tocList").innerHTML=TOC_SHORT.map((t,i)=>`<a href="#sec-${i}" data-toc="${i}"><i>${i===0?"#":String(i).padStart(2,"0")}</i>${esc(t)}</a>`).join("");
+  $("tocStrip").innerHTML=TOC_SHORT.map((t,i)=>`<a href="#sec-${i}" data-toc="${i}">${i===0?"":String(i).padStart(2,"0")+" · "}${esc(t)}</a>`).join("");
+  $("topChars").textContent=nf.format(CHARS);
+  $("metaChars").textContent=nf.format(CHARS);
+  $("metaSecs").textContent=SECS.length+1;
+  $("metaRead").textContent=READ;
+  $("endChars").textContent=nf.format(CHARS)+" символов · "+(SECS.length+1)+" разделов · ≈"+nf.format(TOKENS)+" токенов · протокол «продолжай» внутри";
+}
+function icon(n){return `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`}
+
+/* ================================================================
+   ЗВУК — тихие «чернильные» щелчки, только на действия
+================================================================ */
+let sndOn=true;try{sndOn=localStorage.getItem("promt1.snd")!=="0"}catch(e){}
+let actx=null;
+function ac(){if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(actx&&actx.state==="suspended")actx.resume();return actx}
+function note(f,t0,dur,type,g){const c=ac();if(!c||!sndOn)return;const o=c.createOscillator(),v=c.createGain();o.type=type;o.frequency.value=f;
+  v.gain.setValueAtTime(0,c.currentTime+t0);v.gain.linearRampToValueAtTime(g,c.currentTime+t0+.012);v.gain.exponentialRampToValueAtTime(.0001,c.currentTime+t0+dur);
+  o.connect(v).connect(c.destination);o.start(c.currentTime+t0);o.stop(c.currentTime+t0+dur+.05)}
+const sTick=()=>note(1650,0,.05,"square",.025);
+const sPop=()=>{note(330,0,.11,"sine",.06);note(180,.05,.13,"sine",.045)};
+const sOk=()=>{note(659,0,.15,"triangle",.06);note(880,.07,.17,"triangle",.055);note(1175,.14,.24,"triangle",.05)};
+function renderSound(){$("sndUse").setAttribute("href",sndOn?"#i-vol":"#i-volx");$("sndLbl").textContent=sndOn?"звук вкл":"звук выкл";$("btnSound").setAttribute("aria-pressed",sndOn)}
+$("btnSound").addEventListener("click",()=>{sndOn=!sndOn;try{localStorage.setItem("promt1.snd",sndOn?"1":"0")}catch(e){}renderSound();if(sndOn)sTick();toast(sndOn?"Звук включён":"Звук выключен","info")});
+
+/* ================================================================
+   ТОСТЫ / КОНФЕТТИ-БУМАЖКИ
+================================================================ */
+const TCOL={success:"var(--green)",info:"var(--ink2)",warn:"var(--amber)",error:"var(--red)"};
+const TIC={success:"check",info:"pen",warn:"warn",error:"warn"};
+function toast(msg,type="success",sub=""){
+  const box=$("toasts");while(box.children.length>=3)box.firstChild.remove();
+  const t=document.createElement("div");t.className="toast";t.style.setProperty("--tc",TCOL[type]);
+  t.innerHTML=icon(TIC[type])+`<div>${esc(msg)}${sub?`<small>${esc(sub)}</small>`:""}</div>`;
+  box.appendChild(t);setTimeout(()=>{t.classList.add("out");setTimeout(()=>t.remove(),320)},3400);
+}
+function burst(el){
+  if(!el||!el.animate||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  const cols=["#2B4A9B","#D9482B","#FFE066","#3E8E4E","#FFB3C1","#7A4FBF"];
+  for(let i=0;i<16;i++){
+    const p=document.createElement("i");p.className="pcl";p.style.background=cols[i%6];p.style.left=cx+"px";p.style.top=cy+"px";
+    document.body.appendChild(p);
+    const a=Math.random()*Math.PI*2,d=46+Math.random()*76;
+    p.animate([{transform:"translate(-50%,-50%) rotate(0deg)",opacity:1},
+      {transform:`translate(${Math.cos(a)*d-4}px,${Math.sin(a)*d-4+22}px) rotate(${200+Math.random()*260}deg)`,opacity:0}],
+      {duration:640+Math.random()*280,easing:"cubic-bezier(.2,.8,.3,1)"}).onfinish=()=>p.remove();
+  }
+}
+
+/* ================================================================
+   КОПИРОВАНИЕ / СКАЧИВАНИЕ / ВЫДЕЛЕНИЕ
+================================================================ */
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);return true}
+  catch(e){try{const ta=document.createElement("textarea");ta.value=t;ta.style.cssText="position:fixed;opacity:0;left:-999px";
+    document.body.appendChild(ta);ta.select();const ok=document.execCommand("copy");ta.remove();return ok}catch(e2){return false}}
+}
+async function copyAll(btn){
+  const ok=await copyText(FULL);
+  if(ok){sOk();burst(btn);toast("Промт скопирован целиком",  "success",nf.format(CHARS)+" символов — вставляй в ChatGPT 6.3 Astra и отправляй");
+    if(btn){const old=btn.innerHTML;btn.classList.add("copied");btn.innerHTML=icon("check")+"Скопировано";setTimeout(()=>{btn.classList.remove("copied");btn.innerHTML=old},1900)}
+  }else toast("Не удалось скопировать","error","Нажми «Выделить весь текст», затем Ctrl+C — или скачай .md");
+}
+["btnCopyTop","btnCopyHero","btnCopyEnd","btnCopySheet"].forEach(id=>$(id).addEventListener("click",e=>copyAll(e.currentTarget)));
+function download(){
+  const blob=new Blob([FULL],{type:"text/markdown;charset=utf-8"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="promt-astra-raspisanie-vidget.md";
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  sPop();toast("Файл сохранён","success",a.download);
+}
+["btnDlTop","btnDlHero"].forEach(id=>$(id).addEventListener("click",download));
+$("btnSelect").addEventListener("click",()=>{
+  try{const range=document.createRange();range.selectNodeContents($("docBody"));
+    const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);
+    sTick();toast("Текст выделен","info","Теперь Ctrl+C (⌘+C) — и в чат Astra");
+  }catch(e){toast("Не удалось выделить","error")}
+});
+$("docBody").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-copy]");if(!b)return;
+  const n=+b.dataset.copy;
+  const txt=n===0?strip(HEADER):(()=>{const s=SECS.find(x=>x.n===n);return `## ${s.n}. ${s.t.toUpperCase()}\n\n${strip(s.b)}`})();
+  if(await copyText(txt)){sTick();toast("Раздел скопирован","success",n===0?"Шапка промта":"§"+n+" "+SECS.find(x=>x.n===n).t)}
+  else toast("Не удалось скопировать","error");
+});
+document.addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyC"){e.preventDefault();copyAll($("btnCopyTop"))}});
+
+/* ================================================================
+   SCROLLSPY / ПРОГРЕСС / ЗОНЫ
+================================================================ */
+const secEls=()=>[...document.querySelectorAll(".psec")];
+let scrollTick=false;
+function onScroll(){
+  const y=window.scrollY,doc=document.documentElement;
+  const max=Math.max(1,doc.scrollHeight-window.innerHeight);
+  $("progressBar").style.width=(y/max*100).toFixed(2)+"%";
+  // активный раздел
+  let active=0;
+  for(const el of secEls()){if(el.getBoundingClientRect().top<=150)active=+el.dataset.sec;else break}
+  document.querySelectorAll("[data-toc]").forEach(a=>a.classList.toggle("active",+a.dataset.toc===active));
+  // зона страницы
+  const howTop=$("how").getBoundingClientRect().top;
+  const zone=howTop<=window.innerHeight*0.5?"how":"doc";
+  document.body.dataset.zone=zone;
+  document.querySelectorAll("[data-zone-link]").forEach(a=>a.classList.toggle("active",a.dataset.zoneLink===zone));
+  // прочитано листа
+  const sheet=$("sheet"),r=sheet.getBoundingClientRect();
+  const pct=Math.round(Math.min(1,Math.max(0,(window.innerHeight*0.6-r.top)/r.height))*100);
+  $("readPct").textContent=pct+"%";$("readFill").style.width=pct+"%";
+  // параллакс стикеров
+  document.querySelectorAll(".sticky-note").forEach(n=>{
+    const base=parseFloat(n.dataset.base||"0");if(!base)return;
+    const rel=(base-y-window.innerHeight*0.35)*0.05;
+    n.style.marginTop=Math.max(-16,Math.min(16,rel)).toFixed(1)+"px";
+  });
+}
+window.addEventListener("scroll",()=>{if(!scrollTick){scrollTick=true;requestAnimationFrame(()=>{onScroll();scrollTick=false})}},{passive:true});
+document.addEventListener("click",e=>{const a=e.target.closest('a[href^="#sec-"],a[href="#doc"],a[href="#how"],a[href="#top"]');if(a)sTick()});
+
+/* ================================================================
+   REVEAL / СТИКЕРЫ / СТАРТ
+================================================================ */
+const io=new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting){x.target.classList.add("in");io.unobserve(x.target)}}),{threshold:.08});
+function positionNotes(){
+  document.querySelectorAll(".sticky-note").forEach(n=>{
+    const sec=$("sec-"+n.dataset.for);if(!sec)return;
+    const zone=sec.closest(".sheet-zone"),zr=zone.getBoundingClientRect(),sr=sec.getBoundingClientRect();
+    const top=sr.top-zr.top+30;
+    n.style.top=top+"px";n.dataset.base=String(window.scrollY+sr.top);
+  });
+}
+renderDoc();renderSound();
+document.querySelectorAll(".reveal").forEach(el=>io.observe(el));
+positionNotes();onScroll();
+window.addEventListener("resize",()=>{positionNotes();onScroll()});
+window.addEventListener("load",()=>{positionNotes();onScroll()});
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{positionNotes();onScroll()});
+requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.add("booted")));
+</script>
+</body>
+</html>

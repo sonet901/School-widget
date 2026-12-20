@@ -15,7 +15,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
-      - run: gradle assembleRelease
+      - run: gradle test assembleRelease
       - uses: actions/upload-artifact@v4
         with:
           name: school-widget-apk
