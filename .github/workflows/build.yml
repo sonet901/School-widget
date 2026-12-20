@@ -25,7 +25,7 @@ jobs:
         shell: bash
         run: |
           if [ -f build.log ]; then
-            grep -E "(^e: |error:|FAILURE:|What went wrong|> There were)" build.log | head -60 | sed 's/^/::error::/' || true
+            grep -E "(^e: |error:|FAILURE:|What went wrong|FAILED|tests completed|> There were)" build.log | head -60 | sed 's/^/::error::/' || true
             echo "::error::full-log-tail::$(tail -c 1500 build.log | tr '\n' ' ')"
           else
             echo "::error::build.log not found"

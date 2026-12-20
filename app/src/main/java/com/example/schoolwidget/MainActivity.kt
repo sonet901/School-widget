@@ -97,7 +97,7 @@ fun millisToDate(millis: Long): String {
 }
 
 fun dateToMillis(date: String): Long =
-    Engine.parseDate(date)?.atStartOfDay(ZoneOffset.UTC)?.toEpochMilli() ?: 0L
+    Engine.parseDate(date)?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli() ?: 0L
 
 class MainActivity : ComponentActivity() {
     private val notifPerm =

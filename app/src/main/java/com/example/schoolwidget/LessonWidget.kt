@@ -11,10 +11,10 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.ImageProvider
+import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.LinearProgressIndicator
-import androidx.glance.appwidget.LocalSize
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
@@ -426,7 +426,7 @@ private fun Chip(label: String, c: ColorProvider, sizeSp: Float) {
         label,
         style = TextStyle(color = c, fontSize = sizeSp.sp, fontWeight = FontWeight.Bold),
         modifier = GlanceModifier
-            .background(ColorProvider(tint(0xFF000000, 0.20f)))
+            .background(ColorProvider(tint(0xFF000000.toInt(), 0.20f)))
             .cornerRadius(8.dp)
             .padding(horizontal = 6.dp, vertical = 2.dp)
     )
