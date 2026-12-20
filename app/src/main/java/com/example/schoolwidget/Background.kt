@@ -363,7 +363,7 @@ class TickReceiver : BroadcastReceiver() {
                     }
                     "exam" -> {
                         // ref = e.id + back (back ∈ {1, 3}) — восстанавливаем id экзамена
-                        val e = Store.exams(app).firstOrNull { ref - it.id in 1..3 }
+                        val e = Store.exams(app).firstOrNull { ref - it.id in 1L..3L }
                         if (e != null) {
                             val d = Engine.parseDate(e.date)
                             val now = Engine.parseDate(date)

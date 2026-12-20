@@ -16,6 +16,8 @@ import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
@@ -62,6 +64,26 @@ private fun appIntent(ctx: Context, action: String = "", day: Int = 0, lessonId:
         if (day != 0) putExtra("dayOffset", day)
         if (lessonId != 0L) putExtra("lessonId", lessonId)
     }
+
+/**
+ * Кнопка «✓ дз» в виджете: закрывает ближайшее открытое ДЗ
+ * и обновляет виджет, не открывая приложение (промт §12.1).
+ */
+class HwDoneAction : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: androidx.glance.GlanceId,
+        parameters: androidx.glance.action.ActionParameters
+    ) {
+        val app = context.applicationContext
+        val list = Store.homework(app)
+        val open = list.filter { !it.done }
+            .sortedBy { it.deadlineDate + it.deadlineMin }
+            .firstOrNull() ?: return
+        Store.saveHomework(app, list.map { if (it.id == open.id) it.copy(done = true) else it })
+        Updater.refreshNow(app)
+    }
+}
 
 private fun statusWord(k: Kind): String = when (k) {
     Kind.IN_LESSON, Kind.LAST_LESSON -> "СЕЙЧАС"
@@ -347,7 +369,8 @@ private fun LargeBody(
                 modifier = GlanceModifier
                     .background(ColorProvider(tint(accentColor(ws), 0.18f)))
                     .cornerRadius(8.dp)
-                    .clickable(actionStartActivity(appIntent(context, action = "hw_done")))
+                    // закрывает ближайшее ДЗ прямо из виджета, без открытия приложения (§12.1)
+                    .clickable(actionRunCallback<HwDoneAction>())
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             )
             Spacer(GlanceModifier.width(8.dp))

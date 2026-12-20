@@ -37,11 +37,12 @@ private fun daysUntil(date: String): Long? {
 private fun deadlineLabel(h: Homework): String {
     val d = daysUntil(h.deadlineDate)
     val time = Logic.fmt(h.deadlineMin)
-    return when (d) {
-        null -> time
-        0L -> "сегодня в $time"
-        1L -> "завтра в $time"
-        in 1..60 -> "через $d ${Engine.plural(d.toInt(), "день", "дня", "дней")} · $time"
+    return when {
+        d == null -> time
+        d == 0L -> "сегодня в $time"
+        d == 1L -> "завтра в $time"
+        d > 0 && d <= 60 ->
+            "через $d ${Engine.plural(d.toInt(), "день", "дня", "дней")} · $time"
         else -> "${h.deadlineDate} · $time"
     }
 }
@@ -316,7 +317,7 @@ fun ExamsScreen(exams: List<Exam>, onChange: (List<Exam>) -> Unit) {
 private fun ExamCard(e: Exam, all: List<Exam>, onChange: (List<Exam>) -> Unit) {
     val days = daysUntil(e.date)
     val today = days == 0L && !e.done
-    val soon = days != null && days in 1..3 && !e.done
+    val soon = days != null && days > 0 && days <= 3 && !e.done
     var expanded by remember { mutableStateOf(false) }
     var newItem by remember { mutableStateOf("") }
 
