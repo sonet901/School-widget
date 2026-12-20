@@ -15,8 +15,23 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
-      - run: gradle test assembleRelease
+      - name: Build and test
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle test assembleRelease 2>&1 | tee build.log
+      - name: Report errors
+        if: failure()
+        shell: bash
+        run: |
+          if [ -f build.log ]; then
+            grep -E "(^e: |error:|FAILURE:|What went wrong|> There were)" build.log | head -60 | sed 's/^/::error::/' || true
+            echo "::error::full-log-tail::$(tail -c 1500 build.log | tr '\n' ' ')"
+          else
+            echo "::error::build.log not found"
+          fi
       - uses: actions/upload-artifact@v4
+        if: success()
         with:
           name: school-widget-apk
           path: app/build/outputs/apk/release/app-release.apk
